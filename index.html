@@ -1,0 +1,1773 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Codex Genealogia — Royal Dynasty & Family Tree Visualizer</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Cinzel (Medieval Display) & Inter (Clean UI) & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['Cinzel', 'Georgia', 'serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            obsidian: {
+              950: '#090a0f',
+              900: '#0f1119',
+              850: '#141722',
+              800: '#1b1f2e',
+              700: '#272c40',
+            },
+            gold: {
+              300: '#f5df96',
+              400: '#e5c158',
+              500: '#c89d3c',
+              600: '#9e7724',
+              700: '#735416',
+            },
+            crimson: {
+              500: '#b83232',
+              600: '#8f2222',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+    textarea, input {
+      user-select: text;
+    }
+    body {
+      background-color: #090a0f;
+      color: #e6e2d6;
+      overflow: hidden;
+    }
+    /* Subtle parchment / grid backdrop */
+    .canvas-bg {
+      background-color: #0b0c12;
+      background-image:
+        radial-gradient(circle at 50% 45%, rgba(200, 157, 60, 0.06) 0%, transparent 65%),
+        linear-gradient(rgba(200, 157, 60, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(200, 157, 60, 0.035) 1px, transparent 1px);
+      background-size: 100% 100%, 48px 48px, 48px 48px;
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f1119;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #3a3322;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #c89d3c;
+    }
+    /* Node transition & hover highlight */
+    .char-card {
+      transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
+                  box-shadow 0.2s ease,
+                  opacity 0.25s ease,
+                  border-color 0.2s ease;
+    }
+    .char-card:hover {
+      transform: translateY(-3px) scale(1.02);
+      z-index: 30;
+    }
+    .dimmed {
+      opacity: 0.22 !important;
+      filter: grayscale(65%);
+    }
+    .highlighted-card {
+      box-shadow: 0 0 0 2px #e5c158, 0 12px 30px -6px rgba(229, 193, 88, 0.35) !important;
+      z-index: 40;
+    }
+    .edge-path {
+      transition: opacity 0.25s ease, stroke 0.2s ease, stroke-width 0.2s ease;
+    }
+    .edge-highlighted {
+      stroke: #f5df96 !important;
+      stroke-width: 3 !important;
+      opacity: 1 !important;
+      filter: drop-shadow(0 0 5px rgba(229, 193, 88, 0.65));
+    }
+    .marriage-highlighted {
+      stroke: #f87171 !important;
+      stroke-width: 3 !important;
+      opacity: 1 !important;
+      filter: drop-shadow(0 0 5px rgba(248, 113, 113, 0.7));
+    }
+    /* Ornate corner flourish */
+    .ornate-border {
+      border: 1px solid rgba(200, 157, 60, 0.35);
+      box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.65);
+    }
+  </style>
+</head>
+<body class="h-screen w-screen flex flex-col font-sans antialiased selection:bg-gold-500/30 selection:text-gold-300">
+
+  <!-- TOP HEADER BAR -->
+  <header class="h-16 bg-obsidian-900/95 border-b border-gold-500/25 px-3 sm:px-5 flex items-center justify-between gap-2 z-40 shrink-0 backdrop-blur-md">
+    <!-- Brand & World Year -->
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-gold-500/25 to-obsidian-800 border border-gold-500/50 flex items-center justify-center shrink-0 shadow-inner">
+        <!-- Crown / Heraldic SVG -->
+        <svg class="w-6 h-6 text-gold-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M3 17l2-10 5 5 2-7 2 7 5-5 2 10H3z" stroke-linejoin="round"/>
+          <path d="M3 20h18" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <h1 class="font-serif font-bold text-base sm:text-lg tracking-wider text-gold-300 truncate">
+            CODEX GENEALOGIA
+          </h1>
+          <span id="world-year-badge" class="px-2.5 py-0.5 rounded-full text-xs font-serif font-semibold bg-gold-500/15 text-gold-300 border border-gold-500/40 shrink-0">
+            Anno Domini 1350
+          </span>
+          <!-- Data Source Status Badge & Quick Reload -->
+          <div id="data-source-pill" class="hidden md:flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-obsidian-800 border border-gold-500/25 text-slate-300 shrink-0" title="Data source status">
+            <span id="data-source-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span id="data-source-text">Loading data.json...</span>
+            <button id="btn-reload-datajson" title="Reload ./data.json from directory" class="ml-1 text-gold-400 hover:text-gold-200 transition cursor-pointer">
+              ↻
+            </button>
+          </div>
+        </div>
+        <div class="hidden sm:flex items-center gap-3 text-xs text-slate-400 mt-0.5">
+          <span id="stat-houses">0 Houses</span>
+          <span>•</span>
+          <span id="stat-living" class="text-emerald-400/90">0 Living</span>
+          <span>•</span>
+          <span id="stat-deceased" class="text-slate-400">0 Deceased</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center Search Bar -->
+    <div class="relative flex-1 max-w-xs md:max-w-sm mx-2">
+      <svg class="w-4 h-4 text-gold-500/70 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+      </svg>
+      <input
+        id="search-input"
+        type="text"
+        placeholder="Find noble, house, or title..."
+        class="w-full bg-obsidian-950/90 border border-gold-500/30 focus:border-gold-400 rounded-xl pl-9 pr-8 py-1.5 text-xs sm:text-sm text-slate-100 placeholder-slate-500 focus:outline-none transition"
+      />
+      <button id="clear-search-btn" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-gold-300 text-xs">
+        ✕
+      </button>
+      <!-- Search Dropdown Results -->
+      <div id="search-results" class="hidden absolute left-0 right-0 mt-1.5 bg-obsidian-900 border border-gold-500/40 rounded-xl shadow-2xl max-h-64 overflow-y-auto z-50 divide-y divide-obsidian-700/70"></div>
+    </div>
+
+    <!-- Right Actions -->
+    <div class="flex items-center gap-2 shrink-0">
+      <button
+        id="btn-export-svg"
+        title="Export Chronicle as SVG"
+        class="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-obsidian-800 hover:bg-obsidian-700 text-slate-200 border border-gold-500/25 transition cursor-pointer"
+      >
+        <svg class="w-3.5 h-3.5 text-gold-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+        </svg>
+        <span>Export SVG</span>
+      </button>
+
+      <button
+        id="toggle-editor-btn"
+        class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-gradient-to-r from-gold-600 to-gold-500 hover:from-gold-500 hover:to-gold-400 text-obsidian-950 shadow-lg shadow-gold-500/15 transition cursor-pointer"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/>
+        </svg>
+        <span>Import / Edit JSON</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- SECONDARY FILTER & LAYOUT TOOLBAR -->
+  <div class="bg-obsidian-900/80 border-b border-gold-500/15 px-3 sm:px-5 py-2 flex items-center justify-between gap-3 z-30 shrink-0 overflow-x-auto">
+    <!-- House Filter Pills -->
+    <div id="house-filter-bar" class="flex items-center gap-1.5 overflow-x-auto py-0.5 no-scrollbar">
+      <!-- Populated dynamically -->
+    </div>
+
+    <!-- Layout Mode Switcher -->
+    <div class="flex items-center gap-1.5 shrink-0 bg-obsidian-950/80 p-1 rounded-xl border border-gold-500/20">
+      <button
+        data-layout="dynasty"
+        class="layout-mode-btn px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer bg-gold-500/20 text-gold-300 border border-gold-500/40"
+      >
+        Dynastic Tree
+      </button>
+      <button
+        data-layout="houses"
+        class="layout-mode-btn px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer text-slate-400 hover:text-slate-200"
+      >
+        By Great House
+      </button>
+    </div>
+  </div>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="relative flex-1 flex overflow-hidden">
+
+    <!-- COLLAPSIBLE JSON INPUT DRAWER (LEFT) -->
+    <aside
+      id="json-drawer"
+      class="w-full sm:w-[400px] md:w-[430px] bg-obsidian-900/95 border-r border-gold-500/30 flex flex-col z-30 transition-all duration-300 ease-in-out shrink-0 absolute sm:relative inset-y-0 left-0 shadow-2xl"
+    >
+      <div class="p-3.5 border-b border-gold-500/20 flex items-center justify-between">
+        <div>
+          <h2 class="font-serif font-bold text-sm text-gold-300 tracking-wide">CHRONICLE SOURCE DATA</h2>
+          <p class="text-[11px] text-slate-400">Auto-loads <code class="text-gold-300">./data.json</code> on startup, or paste/upload JSON below</p>
+        </div>
+        <button id="close-drawer-btn" class="p-1.5 rounded-lg text-slate-400 hover:text-gold-300 hover:bg-obsidian-800 transition cursor-pointer" title="Collapse Panel">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Quick JSON Tools & File Import/Export -->
+      <div class="px-3.5 py-2 bg-obsidian-950/60 border-b border-obsidian-700/70 flex flex-wrap items-center justify-between gap-1.5">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <label class="px-2.5 py-1 rounded-lg text-xs bg-gold-500/15 hover:bg-gold-500/25 text-gold-300 border border-gold-500/35 transition cursor-pointer flex items-center gap-1" title="Upload a .json file from your computer">
+            <span>Upload .json</span>
+            <input id="file-upload-input" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+          <button id="btn-format-json" class="px-2.5 py-1 rounded-lg text-xs bg-obsidian-800 hover:bg-obsidian-700 text-slate-300 border border-obsidian-700 transition cursor-pointer">
+            Beautify
+          </button>
+          <button id="btn-reset-sample" class="px-2.5 py-1 rounded-lg text-xs bg-obsidian-800 hover:bg-obsidian-700 text-slate-300 border border-obsidian-700 transition cursor-pointer" title="Reload ./data.json (or built-in sample if unavailable)">
+            Reload data.json
+          </button>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="btn-download-json" class="px-2.5 py-1 rounded-lg text-xs bg-obsidian-800 hover:bg-obsidian-700 text-emerald-300 border border-emerald-500/30 transition cursor-pointer" title="Save current JSON as data.json">
+            Save data.json
+          </button>
+          <button id="btn-copy-json" class="px-2.5 py-1 rounded-lg text-xs bg-obsidian-800 hover:bg-obsidian-700 text-gold-300 border border-gold-500/25 transition cursor-pointer">
+            Copy
+          </button>
+        </div>
+      </div>
+
+      <!-- Textarea -->
+      <div id="json-dropzone" class="flex-1 p-3 flex flex-col min-h-0 relative">
+        <textarea
+          id="json-input"
+          spellcheck="false"
+          class="flex-1 w-full bg-obsidian-950 text-amber-100/90 font-mono text-xs leading-relaxed p-3 rounded-xl border border-gold-500/25 focus:border-gold-400 focus:outline-none resize-none"
+          placeholder='{"year": 1350, "houses": [...], "related": []}'
+        ></textarea>
+
+        <!-- Error / Status Box -->
+        <div id="json-status" class="hidden mt-2.5 p-2.5 rounded-xl text-xs border"></div>
+      </div>
+
+      <!-- Render Action Footer -->
+      <div class="p-3.5 border-t border-gold-500/20 bg-obsidian-900 flex items-center gap-2">
+        <button
+          id="btn-render-tree"
+          class="w-full py-2.5 px-4 rounded-xl font-serif font-bold text-sm tracking-wider bg-gradient-to-r from-gold-600 via-gold-500 to-gold-600 hover:from-gold-500 hover:to-gold-400 text-obsidian-950 shadow-lg shadow-gold-500/20 transition cursor-pointer flex items-center justify-center gap-2"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+          </svg>
+          <span>FORGE FAMILY TREE</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- INTERACTIVE CANVAS VIEWPORT -->
+    <section id="viewport" class="relative flex-1 canvas-bg overflow-hidden cursor-grab active:cursor-grabbing">
+      <!-- Transformable Stage -->
+      <div id="stage" class="absolute top-0 left-0 origin-top-left will-change-transform">
+        <!-- SVG Layer for Edges & House Banners -->
+        <svg id="tree-svg" class="overflow-visible pointer-events-none"></svg>
+        <!-- HTML Layer for Crisp Character Cards -->
+        <div id="nodes-layer" class="absolute top-0 left-0"></div>
+      </div>
+
+      <!-- Legend Overlay (Bottom Left) -->
+      <div class="absolute bottom-4 left-4 bg-obsidian-900/90 backdrop-blur-md border border-gold-500/25 rounded-2xl px-3.5 py-2.5 text-[11px] text-slate-300 shadow-xl pointer-events-none hidden sm:flex flex-col gap-1.5">
+        <div class="font-serif font-semibold text-gold-300 text-xs tracking-wide mb-0.5">CHRONICLE LEGEND</div>
+        <div class="flex items-center gap-2">
+          <span class="w-6 h-0.5 bg-gold-400 inline-block"></span>
+          <span>Bloodline Descent (Parent → Child)</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="w-6 h-0.5 border-t-2 border-dashed border-rose-500 inline-block"></span>
+          <span>Royal Marriage / Union</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-gold-400">♛</span>
+          <span>Landed Title / Realm</span>
+        </div>
+      </div>
+
+      <!-- Zoom & Navigation Floating Controls (Bottom Right) -->
+      <div class="absolute bottom-4 right-4 flex items-center gap-1.5 bg-obsidian-900/90 backdrop-blur-md border border-gold-500/30 rounded-2xl p-1.5 shadow-2xl z-20">
+        <button id="zoom-out-btn" class="p-2 rounded-xl hover:bg-obsidian-800 text-slate-200 hover:text-gold-300 transition cursor-pointer" title="Zoom Out">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"/></svg>
+        </button>
+        <span id="zoom-level-label" class="px-2 text-xs font-mono text-gold-300 min-w-[48px] text-center">100%</span>
+        <button id="zoom-in-btn" class="p-2 rounded-xl hover:bg-obsidian-800 text-slate-200 hover:text-gold-300 transition cursor-pointer" title="Zoom In">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+        </button>
+        <div class="w-px h-5 bg-gold-500/20 mx-0.5"></div>
+        <button id="fit-screen-btn" class="px-3 py-1.5 rounded-xl bg-gold-500/15 hover:bg-gold-500/25 text-gold-300 border border-gold-500/35 text-xs font-medium transition cursor-pointer" title="Fit Entire Tree to Screen">
+          Fit View
+        </button>
+      </div>
+    </section>
+
+    <!-- CHARACTER CHRONICLE INSPECTOR DRAWER (RIGHT) -->
+    <aside
+      id="inspector-drawer"
+      class="hidden w-full sm:w-80 md:w-96 bg-obsidian-900/95 border-l border-gold-500/30 flex-col z-30 absolute sm:relative inset-y-0 right-0 shadow-2xl backdrop-blur-md"
+    >
+      <div class="p-4 border-b border-gold-500/20 flex items-center justify-between bg-gradient-to-r from-obsidian-900 to-obsidian-850">
+        <span class="font-serif text-xs font-bold tracking-widest text-gold-400 uppercase">Royal Dossier</span>
+        <button id="close-inspector-btn" class="p-1.5 rounded-lg text-slate-400 hover:text-gold-300 hover:bg-obsidian-800 transition cursor-pointer">
+          ✕
+        </button>
+      </div>
+      <div id="inspector-content" class="flex-1 overflow-y-auto p-4 space-y-5">
+        <!-- Populated dynamically when a character is clicked -->
+      </div>
+    </aside>
+
+  </main>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="fixed bottom-16 left-1/2 -translate-x-1/2 bg-obsidian-800 border border-gold-400/50 text-gold-200 px-4 py-2 rounded-full text-xs font-medium shadow-2xl opacity-0 pointer-events-none transition-opacity duration-300 z-50"></div>
+
+  <script>
+    /**
+     * =========================================================================
+     * CODEX GENEALOGIA — MEDIEVAL DYNASTY & ROYAL FAMILY TREE ENGINE
+     * =========================================================================
+     */
+
+    // Exact sample JSON provided by the user
+    const SAMPLE_JSON = {"year":1350,"houses":[{"name":"Barbos","characters":[{"id":4,"name":"Nicholas","birthYear":1321,"titles":["Silesia"],"fatherId":-1,"motherId":-1,"spouseId":-1}]},{"name":"from Wąsokoccy","characters":[{"id":5,"name":"Mieszko","birthYear":1324,"titles":["Kingdom of Poland"],"fatherId":-1,"motherId":-1,"spouseId":-1}]},{"name":"Kossy","characters":[{"id":6,"name":"Stephan","birthYear":1320,"titles":["Halych"],"fatherId":-1,"motherId":-1,"spouseId":-1}]},{"name":"De Rivelin","characters":[{"id":7,"name":"Valen","birthYear":1285,"dead":true,"deathYear":1340,"titles":[],"fatherId":-1,"motherId":-1,"spouseId":-1},{"id":15,"name":"Arland","birthYear":1318,"titles":["Mazovia"],"fatherId":7,"motherId":-1,"spouseId":-1},{"id":16,"name":"Laurence","birthYear":1321,"titles":[],"fatherId":7,"motherId":-1,"spouseId":-1},{"id":17,"name":"Margaret","birthYear":1327,"female":true,"titles":[],"fatherId":7,"motherId":-1,"spouseId":-1}]},{"name":"Vulpihov","characters":[{"id":8,"name":"Dimitri","birthYear":1322,"titles":["Volhynia"],"fatherId":-1,"motherId":-1,"spouseId":14}]},{"name":"Viktorevitch","characters":[{"id":9,"name":"Henryk","birthYear":1287,"dead":true,"deathYear":1348,"titles":[],"fatherId":-1,"motherId":-1,"spouseId":-1},{"id":18,"name":"Victor","birthYear":1320,"titles":["Greater Poland"],"fatherId":9,"motherId":-1,"spouseId":-1},{"id":19,"name":"Hernyk","birthYear":1324,"titles":[],"fatherId":9,"motherId":-1,"spouseId":-1},{"id":20,"name":"Ian","birthYear":1330,"titles":[],"fatherId":9,"motherId":-1,"spouseId":-1}]},{"name":"Bananuget","characters":[{"id":10,"name":"Alexander","birthYear":1332,"titles":["Leczyca"],"fatherId":-1,"motherId":-1,"spouseId":-1}]},{"name":"Sandomierchyk","characters":[{"id":11,"name":"Jan","birthYear":1315,"titles":["Sandomierz Land"],"fatherId":-1,"motherId":-1,"spouseId":13},{"id":13,"name":"Anna","birthYear":1310,"female":true,"titles":[],"fatherId":-1,"motherId":-1,"spouseId":11},{"id":14,"name":"Mary","birthYear":1333,"female":true,"titles":[],"fatherId":11,"motherId":13,"spouseId":8}]}],"related":[]};
+
+    // Heraldic color palettes deterministically assigned per House
+    const HOUSE_PALETTES = [
+      { primary: '#c89d3c', bg: '#261e10', border: '#a37b24', badge: '#f5df96', name: 'Imperial Gold' },
+      { primary: '#dc2626', bg: '#281113', border: '#991b1b', badge: '#fca5a5', name: 'Royal Crimson' },
+      { primary: '#2563eb', bg: '#101b33', border: '#1d4ed8', badge: '#93c5fd', name: 'Azure Sapphire' },
+      { primary: '#059669', bg: '#0d261e', border: '#047857', badge: '#6ee7b7', name: 'Emerald Realm' },
+      { primary: '#9333ea', bg: '#211233', border: '#7e22ce', badge: '#d8b4fe', name: 'Tyrian Purple' },
+      { primary: '#d97706', bg: '#291a0c', border: '#b45309', badge: '#fcd34d', name: 'Amber Lion' },
+      { primary: '#0891b2', bg: '#0e242b', border: '#0e7490', badge: '#67e8f9', name: 'Teal Griffin' },
+      { primary: '#e11d48', bg: '#2b1019', border: '#be123c', badge: '#fda4af', name: 'Rose Tudor' },
+    ];
+
+    // Application State
+    const state = {
+      rawData: null,
+      worldYear: 1350,
+      houses: [],
+      characters: new Map(), // id -> character object enriched with house & relations
+      selectedHouse: 'ALL',
+      layoutMode: 'dynasty', // 'dynasty' | 'houses'
+      selectedCharId: null,
+      transform: { x: 80, y: 60, scale: 1 },
+      isDragging: false,
+      dragStart: { x: 0, y: 0 },
+      bounds: { width: 1200, height: 800 }
+    };
+
+    // Card Dimensions for Layout Engine
+    const CARD_W = 216;
+    const CARD_H = 114;
+    const SPOUSE_GAP = 44;
+    const SIBLING_GAP = 36;
+    const COMPONENT_GAP = 95;
+    const GEN_HEIGHT = 195;
+
+    // DOM Elements
+    const elJsonInput = document.getElementById('json-input');
+    const elJsonStatus = document.getElementById('json-status');
+    const elViewport = document.getElementById('viewport');
+    const elStage = document.getElementById('stage');
+    const elSvg = document.getElementById('tree-svg');
+    const elNodesLayer = document.getElementById('nodes-layer');
+    const elHouseFilterBar = document.getElementById('house-filter-bar');
+    const elInspectorDrawer = document.getElementById('inspector-drawer');
+    const elInspectorContent = document.getElementById('inspector-content');
+    const elSearchInput = document.getElementById('search-input');
+    const elSearchResults = document.getElementById('search-results');
+
+    /**
+     * Deterministic hash for house styling & heraldic shield pattern
+     */
+    function hashString(str) {
+      let h = 2166136261;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return Math.abs(h);
+    }
+
+    function getHouseStyle(houseName, index = 0) {
+      const idx = (hashString(houseName) + index) % HOUSE_PALETTES.length;
+      return HOUSE_PALETTES[idx];
+    }
+
+    /**
+     * Generates an inline SVG heraldic shield unique to each house
+     */
+    function createHeraldicShieldSVG(houseName, palette, size = 26) {
+      const patternType = hashString(houseName) % 4;
+      const c1 = palette.primary;
+      const c2 = '#141722';
+      let innerPattern = '';
+      if (patternType === 0) {
+        // Quarterly
+        innerPattern = `<rect x="0" y="0" width="12" height="14" fill="${c1}"/><rect x="12" y="14" width="12" height="14" fill="${c1}"/>`;
+      } else if (patternType === 1) {
+        // Chevron / Bend
+        innerPattern = `<polygon points="0,28 24,0 24,10 6,28" fill="${c1}"/><circle cx="8" cy="8" r="3" fill="${palette.badge}"/>`;
+      } else if (patternType === 2) {
+        // Cross
+        innerPattern = `<rect x="10" y="0" width="4" height="28" fill="${c1}"/><rect x="0" y="10" width="24" height="4" fill="${c1}"/>`;
+      } else {
+        // Pale / Stripes
+        innerPattern = `<rect x="4" y="0" width="4" height="28" fill="${c1}"/><rect x="16" y="0" width="4" height="28" fill="${c1}"/>`;
+      }
+
+      const clipId = `shield-clip-${hashString(houseName)}`;
+      return `
+        <svg width="${size}" height="${size * 1.15}" viewBox="0 0 24 28" class="shrink-0 drop-shadow">
+          <defs>
+            <clipPath id="${clipId}">
+              <path d="M2 2 H22 V13 C22 20 12 26 12 26 C12 26 2 20 2 13 Z"/>
+            </clipPath>
+          </defs>
+          <path d="M2 2 H22 V13 C22 20 12 26 12 26 C12 20 2 20 2 13 Z" fill="${c2}"/>
+          <g clip-path="url(#${clipId})">${innerPattern}</g>
+          <path d="M2 2 H22 V13 C22 20 12 26 12 26 C12 26 2 20 2 13 Z" fill="none" stroke="${palette.badge}" stroke-width="1.6"/>
+        </svg>
+      `;
+    }
+
+    /**
+     * Parses and enriches the JSON input into relational graph structures
+     */
+    function parseChronicleData(jsonString) {
+      let data;
+      try {
+        data = JSON.parse(jsonString);
+      } catch (err) {
+        throw new Error(`Invalid JSON syntax: ${err.message}`);
+      }
+
+      if (!data || !Array.isArray(data.houses)) {
+        throw new Error('JSON must contain a "houses" array.');
+      }
+
+      const worldYear = typeof data.year === 'number' ? data.year : 1350;
+      const charMap = new Map();
+      const houses = [];
+
+      data.houses.forEach((h, idx) => {
+        const houseName = h.name || `House ${idx + 1}`;
+        const palette = getHouseStyle(houseName, idx);
+        const houseObj = {
+          name: houseName,
+          palette,
+          characterIds: []
+        };
+
+        if (Array.isArray(h.characters)) {
+          h.characters.forEach(c => {
+            const charObj = {
+              id: c.id,
+              name: c.name || 'Unnamed Noble',
+              birthYear: c.birthYear ?? null,
+              dead: Boolean(c.dead),
+              deathYear: c.deathYear ?? null,
+              female: Boolean(c.female),
+              titles: Array.isArray(c.titles) ? c.titles : [],
+              fatherId: c.fatherId ?? -1,
+              motherId: c.motherId ?? -1,
+              spouseId: c.spouseId ?? -1,
+              houseName,
+              palette,
+              childrenIds: [],
+              generation: 0,
+              x: 0,
+              y: 0
+            };
+            charMap.set(charObj.id, charObj);
+            houseObj.characterIds.push(charObj.id);
+          });
+        }
+        houses.push(houseObj);
+      });
+
+      // Build bidirectional spouse links & parent -> children links
+      charMap.forEach(char => {
+        if (char.spouseId !== -1 && charMap.has(char.spouseId)) {
+          const spouse = charMap.get(char.spouseId);
+          if (spouse.spouseId === -1) {
+            spouse.spouseId = char.id;
+          }
+        }
+        if (char.fatherId !== -1 && charMap.has(char.fatherId)) {
+          const father = charMap.get(char.fatherId);
+          if (!father.childrenIds.includes(char.id)) {
+            father.childrenIds.push(char.id);
+          }
+        }
+        if (char.motherId !== -1 && charMap.has(char.motherId)) {
+          const mother = charMap.get(char.motherId);
+          if (!mother.childrenIds.includes(char.id)) {
+            mother.childrenIds.push(char.id);
+          }
+        }
+      });
+
+      // Support optional top-level "related" array if populated in custom user pastes
+      if (Array.isArray(data.related)) {
+        data.related.forEach(rel => {
+          if (Array.isArray(rel) && rel.length === 2) {
+            const [a, b] = rel;
+            if (charMap.has(a) && charMap.has(b)) {
+              const ca = charMap.get(a);
+              const cb = charMap.get(b);
+              if (ca.spouseId === -1 && cb.spouseId === -1) {
+                ca.spouseId = b;
+                cb.spouseId = a;
+              }
+            }
+          }
+        });
+      }
+
+      state.rawData = data;
+      state.worldYear = worldYear;
+      state.houses = houses;
+      state.characters = charMap;
+
+      updateHeaderStats();
+      renderHouseFilters();
+    }
+
+    /**
+     * Updates top bar World Year & Noble Counts
+     */
+    function updateHeaderStats() {
+      document.getElementById('world-year-badge').textContent = `Anno Domini ${state.worldYear}`;
+      let living = 0;
+      let deceased = 0;
+      state.characters.forEach(c => {
+        if (c.dead) deceased++;
+        else living++;
+      });
+      document.getElementById('stat-houses').textContent = `${state.houses.length} Houses`;
+      document.getElementById('stat-living').textContent = `${living} Living`;
+      document.getElementById('stat-deceased').textContent = `${deceased} Deceased`;
+    }
+
+    /**
+     * Renders House filter pills in the secondary toolbar
+     */
+    function renderHouseFilters() {
+      elHouseFilterBar.innerHTML = '';
+
+      const allBtn = document.createElement('button');
+      allBtn.className = `px-3 py-1 rounded-full text-xs font-medium transition cursor-pointer shrink-0 border ${
+        state.selectedHouse === 'ALL'
+          ? 'bg-gold-500/25 text-gold-300 border-gold-400/60 shadow-sm'
+          : 'bg-obsidian-800/80 text-slate-400 border-obsidian-700 hover:text-slate-200'
+      }`;
+      allBtn.textContent = `All Houses (${state.houses.length})`;
+      allBtn.onclick = () => {
+        state.selectedHouse = 'ALL';
+        renderHouseFilters();
+        renderTree();
+        fitToScreen();
+      };
+      elHouseFilterBar.appendChild(allBtn);
+
+      state.houses.forEach(h => {
+        const btn = document.createElement('button');
+        const active = state.selectedHouse === h.name;
+        btn.className = `flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition cursor-pointer shrink-0 border ${
+          active
+            ? 'text-white shadow-sm'
+            : 'bg-obsidian-800/70 text-slate-300 border-obsidian-700/80 hover:border-gold-500/40'
+        }`;
+        if (active) {
+          btn.style.backgroundColor = h.palette.bg;
+          btn.style.borderColor = h.palette.primary;
+        }
+        btn.innerHTML = `
+          <span class="w-2 h-2 rounded-full" style="background:${h.palette.primary}"></span>
+          <span>${escapeHtml(h.name)}</span>
+          <span class="text-[10px] opacity-65">(${h.characterIds.length})</span>
+        `;
+        btn.onclick = () => {
+          state.selectedHouse = h.name;
+          renderHouseFilters();
+          renderTree();
+          fitToScreen();
+        };
+        elHouseFilterBar.appendChild(btn);
+      });
+    }
+
+    /**
+     * =========================================================================
+     * LAYOUT ENGINE: GENERATIONAL & CROSS-HOUSE DYNASTIC TREE
+     * =========================================================================
+     */
+    function computeLayout(visibleChars) {
+      const charList = Array.from(visibleChars.values());
+      if (charList.length === 0) return { width: 800, height: 600, houseBanners: [] };
+
+      // 1. Compute generational depth (top-down from root ancestors)
+      const memoGen = new Map();
+      function getGeneration(id, visited = new Set()) {
+        if (memoGen.has(id)) return memoGen.get(id);
+        if (visited.has(id)) return 0;
+        visited.add(id);
+
+        const c = visibleChars.get(id);
+        if (!c) return 0;
+
+        let parentGen = -1;
+        if (c.fatherId !== -1 && visibleChars.has(c.fatherId)) {
+          parentGen = Math.max(parentGen, getGeneration(c.fatherId, new Set(visited)));
+        }
+        if (c.motherId !== -1 && visibleChars.has(c.motherId)) {
+          parentGen = Math.max(parentGen, getGeneration(c.motherId, new Set(visited)));
+        }
+
+        const gen = parentGen + 1;
+        memoGen.set(id, gen);
+        return gen;
+      }
+
+      charList.forEach(c => {
+        c.generation = getGeneration(c.id);
+      });
+
+      // Harmonize spouse generations so married couples sit on the exact same horizontal tier
+      for (let pass = 0; pass < 3; pass++) {
+        charList.forEach(c => {
+          if (c.spouseId !== -1 && visibleChars.has(c.spouseId)) {
+            const sp = visibleChars.get(c.spouseId);
+            const maxG = Math.max(c.generation, sp.generation);
+            c.generation = maxG;
+            sp.generation = maxG;
+          }
+        });
+      }
+
+      const houseBanners = [];
+
+      if (state.layoutMode === 'houses') {
+        // Group strictly by House in clean architectural blocks
+        const housesToShow = state.selectedHouse === 'ALL'
+          ? state.houses
+          : state.houses.filter(h => h.name === state.selectedHouse);
+
+        let cursorX = 60;
+        let maxTotalHeight = 0;
+
+        housesToShow.forEach(house => {
+          const members = house.characterIds
+            .map(id => visibleChars.get(id))
+            .filter(Boolean);
+          if (members.length === 0) return;
+
+          // Group members by generation inside this house
+          const byGen = new Map();
+          let minG = Infinity, maxG = -Infinity;
+          members.forEach(m => {
+            if (!byGen.has(m.generation)) byGen.set(m.generation, []);
+            byGen.get(m.generation).push(m);
+            minG = Math.min(minG, m.generation);
+            maxG = Math.max(maxG, m.generation);
+          });
+
+          let blockWidth = CARD_W;
+          byGen.forEach(arr => {
+            // Order spouses next to each other if both in same house
+            const ordered = orderGenerationRow(arr, visibleChars);
+            const rowW = ordered.length * CARD_W + (ordered.length - 1) * 28;
+            blockWidth = Math.max(blockWidth, rowW);
+          });
+
+          const blockPadding = 32;
+          const totalBlockW = blockWidth + blockPadding * 2;
+          const numGens = (maxG - minG + 1);
+          const totalBlockH = 74 + numGens * GEN_HEIGHT;
+
+          houseBanners.push({
+            house,
+            x: cursorX,
+            y: 40,
+            width: totalBlockW,
+            height: totalBlockH
+          });
+
+          byGen.forEach((arr, g) => {
+            const ordered = orderGenerationRow(arr, visibleChars);
+            const rowW = ordered.length * CARD_W + (ordered.length - 1) * 28;
+            let startX = cursorX + (totalBlockW - rowW) / 2;
+            const posY = 40 + 68 + (g - minG) * GEN_HEIGHT;
+
+            ordered.forEach(m => {
+              m.x = startX;
+              m.y = posY;
+              startX += CARD_W + 28;
+            });
+          });
+
+          cursorX += totalBlockW + 64;
+          maxTotalHeight = Math.max(maxTotalHeight, totalBlockH + 100);
+        });
+
+        return {
+          width: Math.max(cursorX + 60, 800),
+          height: Math.max(maxTotalHeight, 600),
+          houseBanners
+        };
+      }
+
+      // =========================================================================
+      // MODE: 'dynasty' — Connected Components + Hierarchical Family Subtrees
+      // Connects cross-house marriages (e.g., Dimitri Vulpihov + Mary Sandomierchyk)
+      // =========================================================================
+      const visited = new Set();
+      const components = [];
+
+      charList.forEach(c => {
+        if (visited.has(c.id)) return;
+        const comp = [];
+        const queue = [c.id];
+        visited.add(c.id);
+
+        while (queue.length > 0) {
+          const currId = queue.shift();
+          const curr = visibleChars.get(currId);
+          if (!curr) continue;
+          comp.push(curr);
+
+          const neighbors = [
+            curr.fatherId,
+            curr.motherId,
+            curr.spouseId,
+            ...curr.childrenIds
+          ];
+          neighbors.forEach(nId => {
+            if (nId !== -1 && visibleChars.has(nId) && !visited.has(nId)) {
+              visited.add(nId);
+              queue.push(nId);
+            }
+          });
+        }
+        components.push(comp);
+      });
+
+      // Sort components: larger multi-member dynasties first, singletons after
+      components.sort((a, b) => b.length - a.length || a[0].id - b[0].id);
+
+      let globalCursorX = 70;
+      let maxCanvasY = 0;
+
+      components.forEach(comp => {
+        const compIds = new Set(comp.map(m => m.id));
+
+        // Build family unit tree inside this component
+        // A "Family Unit" is either a couple [primary, spouse] or a single person [person]
+        const unitPlaced = new Set();
+
+        function getUnitMembers(person) {
+          if (person.spouseId !== -1 && compIds.has(person.spouseId)) {
+            const spouse = visibleChars.get(person.spouseId);
+            // Put the one with parents in this component first, or lower id
+            const pHasParents = (person.fatherId !== -1 && compIds.has(person.fatherId)) || (person.motherId !== -1 && compIds.has(person.motherId));
+            const sHasParents = (spouse.fatherId !== -1 && compIds.has(spouse.fatherId)) || (spouse.motherId !== -1 && compIds.has(spouse.motherId));
+            if (sHasParents && !pHasParents) return [spouse, person];
+            return [person, spouse];
+          }
+          return [person];
+        }
+
+        function getUnitChildren(members) {
+          const childSet = new Set();
+          members.forEach(m => {
+            m.childrenIds.forEach(cid => {
+              if (compIds.has(cid)) childSet.add(cid);
+            });
+          });
+          return Array.from(childSet)
+            .map(cid => visibleChars.get(cid))
+            .sort((a, b) => (a.birthYear || 0) - (b.birthYear || 0) || a.id - b.id);
+        }
+
+        // Find root nodes (those with no parents inside this component)
+        const roots = comp
+          .filter(m => {
+            const hasF = m.fatherId !== -1 && compIds.has(m.fatherId);
+            const hasM = m.motherId !== -1 && compIds.has(m.motherId);
+            return !hasF && !hasM;
+          })
+          .sort((a, b) => a.generation - b.generation || (a.birthYear || 0) - (b.birthYear || 0));
+
+        // Recursive subtree width & placement
+        function layoutSubtree(rootPerson, leftX) {
+          const members = getUnitMembers(rootPerson);
+          members.forEach(m => unitPlaced.add(m.id));
+
+          const unitW = members.length === 2 ? (CARD_W * 2 + SPOUSE_GAP) : CARD_W;
+          const children = getUnitChildren(members).filter(ch => !unitPlaced.has(ch.id));
+
+          if (children.length === 0) {
+            members.forEach((m, i) => {
+              m.x = leftX + i * (CARD_W + SPOUSE_GAP);
+              m.y = 65 + m.generation * GEN_HEIGHT;
+              maxCanvasY = Math.max(maxCanvasY, m.y + CARD_H);
+            });
+            return unitW;
+          }
+
+          let childCursorX = leftX;
+          const childCenters = [];
+
+          children.forEach((ch, idx) => {
+            if (unitPlaced.has(ch.id)) return;
+            const chUnitMembers = getUnitMembers(ch);
+            const subW = layoutSubtree(ch, childCursorX);
+            // Center of child's unit
+            const firstCh = chUnitMembers[0];
+            const lastCh = chUnitMembers[chUnitMembers.length - 1];
+            const center = (firstCh.x + (lastCh.x + CARD_W)) / 2;
+            childCenters.push(center);
+            childCursorX += subW + SIBLING_GAP;
+          });
+
+          const totalChildrenW = Math.max(0, childCursorX - leftX - SIBLING_GAP);
+          const spanW = Math.max(unitW, totalChildrenW);
+
+          // Center parent unit over children span
+          let parentStartX = leftX + (spanW - unitW) / 2;
+          if (childCenters.length > 0) {
+            const avgChildCenter = (childCenters[0] + childCenters[childCenters.length - 1]) / 2;
+            parentStartX = Math.max(leftX, avgChildCenter - unitW / 2);
+          }
+
+          members.forEach((m, i) => {
+            m.x = parentStartX + i * (CARD_W + SPOUSE_GAP);
+            m.y = 65 + m.generation * GEN_HEIGHT;
+            maxCanvasY = Math.max(maxCanvasY, m.y + CARD_H);
+          });
+
+          return Math.max(spanW, parentStartX + unitW - leftX);
+        }
+
+        let compWidthUsed = 0;
+        roots.forEach(r => {
+          if (unitPlaced.has(r.id)) return;
+          // If root's spouse has parents in component, let the spouse's lineage place them
+          if (r.spouseId !== -1 && compIds.has(r.spouseId)) {
+            const sp = visibleChars.get(r.spouseId);
+            const spHasParents = (sp.fatherId !== -1 && compIds.has(sp.fatherId)) || (sp.motherId !== -1 && compIds.has(sp.motherId));
+            if (spHasParents) return;
+          }
+          const w = layoutSubtree(r, globalCursorX + compWidthUsed);
+          compWidthUsed += w + SIBLING_GAP;
+        });
+
+        // Fallback for any disconnected/cyclic nodes inside component
+        comp.forEach(m => {
+          if (!unitPlaced.has(m.id)) {
+            const w = layoutSubtree(m, globalCursorX + compWidthUsed);
+            compWidthUsed += w + SIBLING_GAP;
+          }
+        });
+
+        globalCursorX += Math.max(CARD_W, compWidthUsed - SIBLING_GAP) + COMPONENT_GAP;
+      });
+
+      return {
+        width: Math.max(globalCursorX + 60, 800),
+        height: Math.max(maxCanvasY + 120, 600),
+        houseBanners: []
+      };
+    }
+
+    /**
+     * Helper to keep spouses adjacent within a single row
+     */
+    function orderGenerationRow(rowChars, visibleChars) {
+      const placed = new Set();
+      const result = [];
+      rowChars.sort((a, b) => (a.birthYear || 0) - (b.birthYear || 0) || a.id - b.id);
+      rowChars.forEach(c => {
+        if (placed.has(c.id)) return;
+        result.push(c);
+        placed.add(c.id);
+        if (c.spouseId !== -1 && visibleChars.has(c.spouseId)) {
+          const sp = rowChars.find(x => x.id === c.spouseId);
+          if (sp && !placed.has(sp.id)) {
+            result.push(sp);
+            placed.add(sp.id);
+          }
+        }
+      });
+      return result;
+    }
+
+    /**
+     * =========================================================================
+     * RENDER TREE (SVG EDGES + HTML CHARACTER CARDS)
+     * =========================================================================
+     */
+    function renderTree() {
+      // Determine visible characters based on selected house filter
+      const visibleChars = new Map();
+      state.characters.forEach((char, id) => {
+        if (state.selectedHouse === 'ALL' || char.houseName === state.selectedHouse) {
+          visibleChars.set(id, char);
+        }
+      });
+
+      const layout = computeLayout(visibleChars);
+      state.bounds = { width: layout.width, height: layout.height };
+
+      elSvg.setAttribute('width', layout.width);
+      elSvg.setAttribute('height', layout.height);
+      elSvg.setAttribute('viewBox', `0 0 ${layout.width} ${layout.height}`);
+      elNodesLayer.style.width = `${layout.width}px`;
+      elNodesLayer.style.height = `${layout.height}px`;
+
+      // 1. Build SVG Markup (House Banners + Marriage Bonds + Parent-Child Curves)
+      let svgHtml = `
+        <defs>
+          <linearGradient id="bloodline-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#e5c158" stop-opacity="0.9"/>
+            <stop offset="100%" stop-color="#9e7724" stop-opacity="0.85"/>
+          </linearGradient>
+        </defs>
+      `;
+
+      // House Background Frames (in 'houses' layout mode)
+      layout.houseBanners.forEach(b => {
+        svgHtml += `
+          <g>
+            <rect x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}" rx="18"
+              fill="${b.house.palette.bg}" fill-opacity="0.45"
+              stroke="${b.house.palette.primary}" stroke-opacity="0.35" stroke-width="1.5" />
+            <text x="${b.x + b.width / 2}" y="${b.y + 34}" text-anchor="middle"
+              fill="${b.house.palette.badge}" font-family="Cinzel, serif" font-weight="700" font-size="16" letter-spacing="1.5">
+              HOUSE ${escapeHtml(b.house.name.toUpperCase())}
+            </text>
+            <line x1="${b.x + 24}" y1="${b.y + 46}" x2="${b.x + b.width - 24}" y2="${b.y + 46}"
+              stroke="${b.house.palette.primary}" stroke-opacity="0.3" stroke-width="1"/>
+          </g>
+        `;
+      });
+
+      // Marriage Connectors
+      const drawnMarriages = new Set();
+      visibleChars.forEach(c => {
+        if (c.spouseId !== -1 && visibleChars.has(c.spouseId)) {
+          const pairKey = [Math.min(c.id, c.spouseId), Math.max(c.id, c.spouseId)].join('-');
+          if (drawnMarriages.has(pairKey)) return;
+          drawnMarriages.add(pairKey);
+
+          const sp = visibleChars.get(c.spouseId);
+          const left = c.x <= sp.x ? c : sp;
+          const right = c.x <= sp.x ? sp : c;
+
+          const x1 = left.x + CARD_W;
+          const y1 = left.y + CARD_H / 2;
+          const x2 = right.x;
+          const y2 = right.y + CARD_H / 2;
+          const midX = (x1 + x2) / 2;
+          const midY = (y1 + y2) / 2;
+
+          svgHtml += `
+            <g class="marriage-group" data-u="${left.id}" data-v="${right.id}">
+              <path
+                d="M ${x1} ${y1} C ${midX} ${y1}, ${midX} ${y2}, ${x2} ${y2}"
+                fill="none"
+                stroke="#e11d48"
+                stroke-width="2.2"
+                stroke-dasharray="5,4"
+                opacity="0.85"
+                class="edge-path marriage-edge"
+                data-u="${left.id}"
+                data-v="${right.id}"
+              />
+              <circle cx="${midX}" cy="${midY}" r="9" fill="#1b1218" stroke="#f43f5e" stroke-width="1.5"/>
+              <text x="${midX}" y="${midY + 3.5}" text-anchor="middle" fill="#fda4af" font-size="10">♥</text>
+            </g>
+          `;
+        }
+      });
+
+      // Parent -> Child Descent Connectors
+      visibleChars.forEach(child => {
+        const hasFather = child.fatherId !== -1 && visibleChars.has(child.fatherId);
+        const hasMother = child.motherId !== -1 && visibleChars.has(child.motherId);
+        if (!hasFather && !hasMother) return;
+
+        let originX, originY;
+        const parentIds = [];
+
+        if (hasFather && hasMother) {
+          const f = visibleChars.get(child.fatherId);
+          const m = visibleChars.get(child.motherId);
+          parentIds.push(f.id, m.id);
+          // Start from midpoint of parents' marriage bond
+          originX = ((f.x + CARD_W / 2) + (m.x + CARD_W / 2)) / 2;
+          originY = Math.max(f.y, m.y) + CARD_H / 2;
+        } else {
+          const p = hasFather ? visibleChars.get(child.fatherId) : visibleChars.get(child.motherId);
+          parentIds.push(p.id);
+          originX = p.x + CARD_W / 2;
+          originY = p.y + CARD_H;
+        }
+
+        const targetX = child.x + CARD_W / 2;
+        const targetY = child.y;
+        const midY = originY + (targetY - originY) * 0.52;
+
+        svgHtml += `
+          <path
+            d="M ${originX} ${originY} C ${originX} ${midY}, ${targetX} ${midY}, ${targetX} ${targetY}"
+            fill="none"
+            stroke="url(#bloodline-grad)"
+            stroke-width="2"
+            opacity="0.78"
+            class="edge-path descent-edge"
+            data-parents="${parentIds.join(',')}"
+            data-child="${child.id}"
+          />
+          <circle cx="${targetX}" cy="${targetY}" r="3" fill="#e5c158" opacity="0.9"/>
+        `;
+      });
+
+      elSvg.innerHTML = svgHtml;
+
+      // 2. Render Character HTML Cards
+      elNodesLayer.innerHTML = '';
+      visibleChars.forEach(char => {
+        const card = createCharacterCardElement(char);
+        elNodesLayer.appendChild(card);
+      });
+
+      // Re-apply selection highlight if active
+      if (state.selectedCharId && visibleChars.has(state.selectedCharId)) {
+        highlightLineage(state.selectedCharId);
+      }
+    }
+
+    /**
+     * Builds the rich medieval DOM card for a character
+     */
+    function createCharacterCardElement(char) {
+      const el = document.createElement('div');
+      const isSelected = state.selectedCharId === char.id;
+      const age = char.dead
+        ? (char.deathYear && char.birthYear ? char.deathYear - char.birthYear : '?')
+        : (char.birthYear ? state.worldYear - char.birthYear : '?');
+
+      const lifespanText = char.dead
+        ? `${char.birthYear ?? '?'} – †${char.deathYear ?? '?'} (${age}y)`
+        : `b. ${char.birthYear ?? '?'} • Age ${age}`;
+
+      const hasTitles = char.titles && char.titles.length > 0;
+      const genderSymbol = char.female
+        ? `<span class="text-rose-400 font-bold" title="Female">♀</span>`
+        : `<span class="text-sky-400 font-bold" title="Male">♂</span>`;
+
+      el.className = `char-card absolute rounded-2xl p-3 flex flex-col justify-between cursor-pointer backdrop-blur-md border ${
+        char.dead
+          ? 'bg-obsidian-900/85 border-slate-700/70'
+          : 'bg-obsidian-850/95 border-gold-500/35'
+      } ${isSelected ? 'highlighted-card' : ''}`;
+
+      el.style.left = `${char.x}px`;
+      el.style.top = `${char.y}px`;
+      el.style.width = `${CARD_W}px`;
+      el.style.height = `${CARD_H}px`;
+      el.style.boxShadow = `0 10px 25px -5px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.06)`;
+      el.dataset.charId = char.id;
+
+      // Top accent bar matching house color
+      const shieldHtml = createHeraldicShieldSVG(char.houseName, char.palette, 22);
+
+      el.innerHTML = `
+        <div class="absolute top-0 left-3 right-3 h-[2.5px] rounded-full" style="background: ${char.palette.primary}"></div>
+
+        <!-- Top Row: Shield + Name + Status -->
+        <div class="flex items-start justify-between gap-2 min-w-0">
+          <div class="flex items-center gap-2 min-w-0">
+            ${shieldHtml}
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="font-serif font-bold text-sm text-slate-100 truncate tracking-wide">
+                  ${escapeHtml(char.name)}
+                </span>
+                ${genderSymbol}
+              </div>
+              <div class="text-[11px] font-medium truncate" style="color: ${char.palette.badge}">
+                ${escapeHtml(char.houseName)}
+              </div>
+            </div>
+          </div>
+
+          ${
+            char.dead
+              ? `<span title="Deceased" class="px-1.5 py-0.5 rounded-md bg-slate-800 border border-slate-600/60 text-[10px] text-slate-300 font-semibold shrink-0">✝</span>`
+              : `<span title="Living" class="w-2 h-2 rounded-full bg-emerald-400 mt-1.5 shrink-0 shadow-[0_0_8px_#34d399]"></span>`
+          }
+        </div>
+
+        <!-- Middle: Titles Ribbon or Untitled -->
+        <div class="my-1 min-h-[22px] flex items-center">
+          ${
+            hasTitles
+              ? `<div class="w-full px-2 py-0.5 rounded-lg bg-gold-500/15 border border-gold-500/35 text-gold-300 text-[11px] font-medium truncate flex items-center gap-1" title="${escapeHtml(char.titles.join(', '))}">
+                   <span class="text-gold-400 shrink-0">♛</span>
+                   <span class="truncate">${escapeHtml(char.titles.join(', '))}</span>
+                 </div>`
+              : `<span class="text-[11px] text-slate-500 italic">No landed titles</span>`
+          }
+        </div>
+
+        <!-- Bottom Row: Lifespan & ID -->
+        <div class="flex items-center justify-between text-[10px] text-slate-400 border-t border-slate-800/90 pt-1">
+          <span>${lifespanText}</span>
+          <span class="font-mono text-slate-500">#${char.id}</span>
+        </div>
+      `;
+
+      // Hover & Click Interactions
+      el.addEventListener('mouseenter', () => {
+        if (!state.isDragging) highlightLineage(char.id);
+      });
+      el.addEventListener('mouseleave', () => {
+        if (!state.isDragging) {
+          if (state.selectedCharId) highlightLineage(state.selectedCharId);
+          else clearHighlight();
+        }
+      });
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        selectCharacter(char.id);
+      });
+
+      return el;
+    }
+
+    /**
+     * Highlights immediate family (parents, spouse, children) & dims unrelated nodes
+     */
+    function highlightLineage(charId) {
+      const center = state.characters.get(charId);
+      if (!center) return;
+
+      const relatedIds = new Set([charId]);
+      if (center.fatherId !== -1) relatedIds.add(center.fatherId);
+      if (center.motherId !== -1) relatedIds.add(center.motherId);
+      if (center.spouseId !== -1) relatedIds.add(center.spouseId);
+      center.childrenIds.forEach(cid => relatedIds.add(cid));
+
+      document.querySelectorAll('.char-card').forEach(card => {
+        const id = Number(card.dataset.charId);
+        if (relatedIds.has(id)) {
+          card.classList.remove('dimmed');
+          if (id === charId) card.classList.add('highlighted-card');
+        } else {
+          card.classList.add('dimmed');
+          card.classList.remove('highlighted-card');
+        }
+      });
+
+      document.querySelectorAll('.descent-edge').forEach(edge => {
+        const parents = edge.dataset.parents.split(',').map(Number);
+        const child = Number(edge.dataset.child);
+        const isConnected =
+          (child === charId && parents.some(p => relatedIds.has(p))) ||
+          (parents.includes(charId) && relatedIds.has(child));
+
+        if (isConnected) {
+          edge.classList.add('edge-highlighted');
+          edge.classList.remove('dimmed');
+        } else {
+          edge.classList.remove('edge-highlighted');
+          edge.classList.add('dimmed');
+        }
+      });
+
+      document.querySelectorAll('.marriage-edge').forEach(edge => {
+        const u = Number(edge.dataset.u);
+        const v = Number(edge.dataset.v);
+        if (u === charId || v === charId) {
+          edge.classList.add('marriage-highlighted');
+          edge.classList.remove('dimmed');
+        } else {
+          edge.classList.remove('marriage-highlighted');
+          edge.classList.add('dimmed');
+        }
+      });
+    }
+
+    function clearHighlight() {
+      document.querySelectorAll('.char-card').forEach(card => {
+        card.classList.remove('dimmed', 'highlighted-card');
+      });
+      document.querySelectorAll('.edge-path').forEach(edge => {
+        edge.classList.remove('edge-highlighted', 'marriage-highlighted', 'dimmed');
+      });
+    }
+
+    /**
+     * Opens the Right-Side Royal Dossier Inspector for a character
+     */
+    function selectCharacter(charId) {
+      const char = state.characters.get(charId);
+      if (!char) return;
+
+      state.selectedCharId = charId;
+      highlightLineage(charId);
+
+      elInspectorDrawer.classList.remove('hidden');
+      elInspectorDrawer.classList.add('flex');
+
+      const age = char.dead
+        ? (char.deathYear && char.birthYear ? `${char.deathYear - char.birthYear} years` : 'Unknown')
+        : (char.birthYear ? `${state.worldYear - char.birthYear} years old` : 'Unknown');
+
+      const father = char.fatherId !== -1 ? state.characters.get(char.fatherId) : null;
+      const mother = char.motherId !== -1 ? state.characters.get(char.motherId) : null;
+      const spouse = char.spouseId !== -1 ? state.characters.get(char.spouseId) : null;
+      const children = char.childrenIds.map(id => state.characters.get(id)).filter(Boolean);
+
+      // Find siblings (sharing father or mother)
+      const siblings = [];
+      state.characters.forEach(other => {
+        if (other.id === char.id) return;
+        const sameFather = char.fatherId !== -1 && other.fatherId === char.fatherId;
+        const sameMother = char.motherId !== -1 && other.motherId === char.motherId;
+        if (sameFather || sameMother) siblings.push(other);
+      });
+
+      const renderRelLink = (person, roleLabel) => {
+        if (!person) {
+          return `<div class="text-xs text-slate-500 italic py-1">${roleLabel}: Unknown</div>`;
+        }
+        return `
+          <button onclick="focusOnCharacter(${person.id})"
+            class="w-full flex items-center justify-between p-2.5 rounded-xl bg-obsidian-950/80 hover:bg-obsidian-800 border border-gold-500/20 hover:border-gold-400/50 transition text-left cursor-pointer group">
+            <div class="flex items-center gap-2.5 min-w-0">
+              ${createHeraldicShieldSVG(person.houseName, person.palette, 20)}
+              <div class="min-w-0">
+                <div class="text-xs font-semibold text-slate-100 group-hover:text-gold-300 truncate">
+                  ${escapeHtml(person.name)} ${person.dead ? '✝' : ''}
+                </div>
+                <div class="text-[11px] text-slate-400 truncate">${escapeHtml(person.houseName)} • ${roleLabel}</div>
+              </div>
+            </div>
+            <span class="text-xs text-gold-400 opacity-0 group-hover:opacity-100 transition">→</span>
+          </button>
+        `;
+      };
+
+      elInspectorContent.innerHTML = `
+        <!-- Header Card -->
+        <div class="p-4 rounded-2xl border relative overflow-hidden" style="background:${char.palette.bg}; border-color:${char.palette.primary}66">
+          <div class="flex items-center gap-3">
+            ${createHeraldicShieldSVG(char.houseName, char.palette, 38)}
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 class="font-serif font-bold text-lg text-white leading-tight">${escapeHtml(char.name)}</h3>
+                <span class="text-xs px-2 py-0.5 rounded-full bg-black/40 text-slate-200 border border-white/10">
+                  ${char.female ? '♀ Lady' : '♂ Lord'}
+                </span>
+              </div>
+              <p class="text-xs font-semibold mt-0.5" style="color:${char.palette.badge}">
+                House ${escapeHtml(char.houseName)}
+              </p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 mt-4 pt-3 border-t border-white/10 text-xs">
+            <div>
+              <span class="text-slate-400 block text-[10px] uppercase tracking-wider">Status</span>
+              <span class="font-semibold ${char.dead ? 'text-rose-300' : 'text-emerald-300'}">
+                ${char.dead ? `Deceased (†${char.deathYear ?? '?'})` : `Living in ${state.worldYear}`}
+              </span>
+            </div>
+            <div>
+              <span class="text-slate-400 block text-[10px] uppercase tracking-wider">Born / Age</span>
+              <span class="font-semibold text-slate-100">${char.birthYear ?? '?'} (${age})</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Landed Titles -->
+        <div>
+          <h4 class="font-serif text-xs font-bold text-gold-300 tracking-wider uppercase mb-2">Titles & Domains</h4>
+          ${
+            char.titles.length > 0
+              ? `<div class="flex flex-wrap gap-1.5">
+                  ${char.titles.map(t => `
+                    <span class="px-3 py-1 rounded-xl bg-gold-500/15 border border-gold-500/40 text-gold-200 text-xs font-medium flex items-center gap-1.5">
+                      <span class="text-gold-400">♛</span> ${escapeHtml(t)}
+                    </span>
+                  `).join('')}
+                </div>`
+              : `<p class="text-xs text-slate-500 italic">Holds no sovereign or landed titles.</p>`
+          }
+        </div>
+
+        <!-- Marriage / Spouse -->
+        <div>
+          <h4 class="font-serif text-xs font-bold text-gold-300 tracking-wider uppercase mb-2">Royal Union</h4>
+          ${spouse ? renderRelLink(spouse, 'Spouse') : '<p class="text-xs text-slate-500 italic">Unmarried</p>'}
+        </div>
+
+        <!-- Parents -->
+        <div>
+          <h4 class="font-serif text-xs font-bold text-gold-300 tracking-wider uppercase mb-2">Parentage</h4>
+          <div class="space-y-2">
+            ${renderRelLink(father, 'Father')}
+            ${renderRelLink(mother, 'Mother')}
+          </div>
+        </div>
+
+        <!-- Children -->
+        <div>
+          <h4 class="font-serif text-xs font-bold text-gold-300 tracking-wider uppercase mb-2">
+            Issue / Children (${children.length})
+          </h4>
+          ${
+            children.length > 0
+              ? `<div class="space-y-2">${children.map(ch => renderRelLink(ch, ch.female ? 'Daughter' : 'Son')).join('')}</div>`
+              : `<p class="text-xs text-slate-500 italic">No recorded children.</p>`
+          }
+        </div>
+
+        <!-- Siblings -->
+        ${
+          siblings.length > 0
+            ? `<div>
+                <h4 class="font-serif text-xs font-bold text-gold-300 tracking-wider uppercase mb-2">
+                  Siblings (${siblings.length})
+                </h4>
+                <div class="space-y-2">${siblings.map(sb => renderRelLink(sb, sb.female ? 'Sister' : 'Brother')).join('')}</div>
+              </div>`
+            : ''
+        }
+      `;
+    }
+
+    /**
+     * Smoothly pans & zooms the camera onto a target character card
+     */
+    window.focusOnCharacter = function(charId) {
+      const char = state.characters.get(charId);
+      if (!char) return;
+
+      // If character is hidden due to single-house filter, switch to ALL
+      if (state.selectedHouse !== 'ALL' && char.houseName !== state.selectedHouse) {
+        state.selectedHouse = 'ALL';
+        renderHouseFilters();
+        renderTree();
+      }
+
+      selectCharacter(charId);
+
+      const vpRect = elViewport.getBoundingClientRect();
+      const targetScale = Math.max(state.transform.scale, 1.05);
+      state.transform.scale = targetScale;
+      state.transform.x = vpRect.width / 2 - (char.x + CARD_W / 2) * targetScale;
+      state.transform.y = vpRect.height / 2 - (char.y + CARD_H / 2) * targetScale;
+      applyTransform(true);
+    };
+
+    /**
+     * =========================================================================
+     * PAN, ZOOM & VIEWPORT NAVIGATION
+     * =========================================================================
+     */
+    function applyTransform(smooth = false) {
+      elStage.style.transition = smooth ? 'transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
+      elStage.style.transform = `translate(${state.transform.x}px, ${state.transform.y}px) scale(${state.transform.scale})`;
+      document.getElementById('zoom-level-label').textContent = `${Math.round(state.transform.scale * 100)}%`;
+    }
+
+    function fitToScreen() {
+      const vpRect = elViewport.getBoundingClientRect();
+      const pad = 48;
+      const scaleX = (vpRect.width - pad * 2) / state.bounds.width;
+      const scaleY = (vpRect.height - pad * 2) / state.bounds.height;
+      const newScale = Math.min(Math.max(Math.min(scaleX, scaleY), 0.25), 1.15);
+
+      state.transform.scale = newScale;
+      state.transform.x = (vpRect.width - state.bounds.width * newScale) / 2;
+      state.transform.y = Math.max(24, (vpRect.height - state.bounds.height * newScale) / 2);
+      applyTransform(true);
+    }
+
+    // Mouse Pan
+    elViewport.addEventListener('mousedown', (e) => {
+      if (e.target.closest('.char-card')) return;
+      state.isDragging = true;
+      state.dragStart = {
+        x: e.clientX - state.transform.x,
+        y: e.clientY - state.transform.y
+      };
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!state.isDragging) return;
+      state.transform.x = e.clientX - state.dragStart.x;
+      state.transform.y = e.clientY - state.dragStart.y;
+      applyTransform(false);
+    });
+
+    window.addEventListener('mouseup', () => {
+      state.isDragging = false;
+    });
+
+    // Touch Pan
+    elViewport.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 1 && !e.target.closest('.char-card')) {
+        state.isDragging = true;
+        state.dragStart = {
+          x: e.touches[0].clientX - state.transform.x,
+          y: e.touches[0].clientY - state.transform.y
+        };
+      }
+    }, { passive: true });
+
+    elViewport.addEventListener('touchmove', (e) => {
+      if (state.isDragging && e.touches.length === 1) {
+        state.transform.x = e.touches[0].clientX - state.dragStart.x;
+        state.transform.y = e.touches[0].clientY - state.dragStart.y;
+        applyTransform(false);
+      }
+    }, { passive: true });
+
+    elViewport.addEventListener('touchend', () => {
+      state.isDragging = false;
+    function handleCompileAndRender(autoFit = true, sourceLabel = 'Manual / Imported JSON', sourceType = 'manual') {
+      try {
+        parseChronicleData(elJsonInput.value);
+        elJsonStatus.classList.add('hidden');
+        renderTree();
+        if (autoFit) fitToScreen();
+        updateDataSourceBadge(sourceLabel, sourceType);
+        showToast(`Chronicle forged — ${state.characters.size} nobles mapped`);
+      } catch (err) {
+        showStatus(err.message, true);
+      }
+    }
+
+    /**
+     * Updates the top-bar badge indicating whether data came from ./data.json, uploaded file, or built-in fallback
+     */
+    function updateDataSourceBadge(label, type = 'live') {
+      const pill = document.getElementById('data-source-pill');
+      const dot = document.getElementById('data-source-dot');
+      const text = document.getElementById('data-source-text');
+      if (!pill || !dot || !text) return;
+
+      pill.classList.remove('hidden');
+      text.textContent = label;
+      dot.className = 'w-2 h-2 rounded-full shrink-0';
+
+      if (type === 'live') {
+        dot.classList.add('bg-emerald-400', 'shadow-[0_0_8px_#34d399]');
+        pill.title = 'Loaded directly from ./data.json in the same directory. Click ↻ to refresh.';
+      } else if (type === 'fallback') {
+        dot.classList.add('bg-amber-400');
+        pill.title = 'Could not fetch ./data.json (missing file or opened via file:// without a local server). Showing built-in 1350 chronicle.';
+      } else {
+        dot.classList.add('bg-sky-400');
+        pill.title = 'Viewing custom pasted or uploaded JSON. Click ↻ to reload ./data.json.';
+      }
+    }
+
+    /**
+     * Fetches ./data.json from the same directory with cache-busting, falling back gracefully to SAMPLE_JSON
+     */
+    async function loadDefaultDataJson(autoFit = true) {
+      updateDataSourceBadge('Loading data.json...', 'fallback');
+      try {
+        const response = await fetch(`./data.json?t=${Date.now()}`, { cache: 'no-store' });
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        const rawText = await response.text();
+        // Validate & format cleanly into editor
+        const parsed = JSON.parse(rawText);
+        elJsonInput.value = JSON.stringify(parsed, null, 2);
+        state.selectedHouse = 'ALL';
+        parseChronicleData(elJsonInput.value);
+        elJsonStatus.classList.add('hidden');
+        renderTree();
+        if (autoFit) fitToScreen();
+        updateDataSourceBadge('Source: data.json', 'live');
+        showToast(`Loaded ./data.json (${state.characters.size} nobles)`);
+      } catch (err) {
+        // Graceful fallback when ./data.json does not exist or browser blocks local file:// fetch
+        elJsonInput.value = JSON.stringify(SAMPLE_JSON, null, 2);
+        state.selectedHouse = 'ALL';
+        parseChronicleData(elJsonInput.value);
+        renderTree();
+        if (autoFit) fitToScreen();
+        updateDataSourceBadge('Fallback Sample (no data.json)', 'fallback');
+        showStatus(
+          'Note: ./data.json was not found or blocked by local file:// CORS. Loaded built-in 1350 sample. Place data.json next to this HTML file (served over HTTP) or upload/paste JSON here.',
+          false
+        );
+      }
+    }
+
+    // Drawer Toggles
+    const elJsonDrawer = document.getElementById('json-drawer');
+    document.getElementById('toggle-editor-btn').onclick = () => {
+      elJsonDrawer.classList.toggle('-ml-[100%]');
+      elJsonDrawer.classList.toggle('sm:-ml-[400px]');
+      elJsonDrawer.classList.toggle('md:-ml-[430px]');
+      setTimeout(fitToScreen, 320);
+    };
+    document.getElementById('close-drawer-btn').onclick = () => {
+      elJsonDrawer.classList.add('-ml-[100%]', 'sm:-ml-[400px]', 'md:-ml-[430px]');
+      setTimeout(fitToScreen, 320);
+    };
+    document.getElementById('close-inspector-btn').onclick = () => {
+      state.selectedCharId = null;
+      clearHighlight();
+      elInspectorDrawer.classList.add('hidden');
+      elInspectorDrawer.classList.remove('flex');
+    };
+
+    // JSON Actions
+    document.getElementById('btn-render-tree').onclick = () => handleCompileAndRender(true, 'Custom Pasted JSON', 'manual');
+    document.getElementById('btn-format-json').onclick = () => {
+      try {
+        const parsed = JSON.parse(elJsonInput.value);
+        elJsonInput.value = JSON.stringify(parsed, null, 2);
+        elJsonStatus.classList.add('hidden');
+        showToast('JSON formatted cleanly');
+      } catch (err) {
+        showStatus(`Cannot format invalid JSON: ${err.message}`, true);
+      }
+    };
+    document.getElementById('btn-reset-sample').onclick = () => {
+      loadDefaultDataJson(true);
+    };
+    document.getElementById('btn-reload-datajson').onclick = () => {
+      loadDefaultDataJson(true);
+    };
+    document.getElementById('btn-copy-json').onclick = () => {
+      elJsonInput.select();
+      document.execCommand('copy');
+      showToast('JSON copied to clipboard');
+    };
+
+    // Save current editor JSON as data.json download
+    document.getElementById('btn-download-json').onclick = () => {
+      try {
+        const parsed = JSON.parse(elJsonInput.value);
+        const formatted = JSON.stringify(parsed, null, 2);
+        const blob = new Blob([formatted], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'data.json';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        showToast('Downloaded data.json');
+      } catch (err) {
+        showStatus(`Fix JSON errors before saving: ${err.message}`, true);
+      }
+    };
+
+    // File Upload (.json) & Drag-and-Drop onto Editor
+    function handleJsonFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const text = ev.target.result;
+          const parsed = JSON.parse(text);
+          elJsonInput.value = JSON.stringify(parsed, null, 2);
+          state.selectedHouse = 'ALL';
+          handleCompileAndRender(true, `Imported: ${file.name}`, 'manual');
+        } catch (err) {
+          showStatus(`Failed to parse ${file.name}: ${err.message}`, true);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    document.getElementById('file-upload-input').addEventListener('change', (e) => {
+      handleJsonFile(e.target.files[0]);
+      e.target.value = '';
+    });
+
+    const elDropzone = document.getElementById('json-dropzone');
+    elDropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      elJsonInput.classList.add('border-gold-400', 'bg-obsidian-900');
+    });
+    elDropzone.addEventListener('dragleave', () => {
+      elJsonInput.classList.remove('border-gold-400', 'bg-obsidian-900');
+    });
+    elDropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      elJsonInput.classList.remove('border-gold-400', 'bg-obsidian-900');
+      if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        handleJsonFile(e.dataTransfer.files[0]);
+      }
+    });
+
+    // Layout Mode Buttons
+    document.querySelectorAll('.layout-mode-btn').forEach(btn => {
+      btn.onclick = () => {
+        state.layoutMode = btn.dataset.layout;
+        document.querySelectorAll('.layout-mode-btn').forEach(b => {
+          b.className = 'layout-mode-btn px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer text-slate-400 hover:text-slate-200';
+        });
+        btn.className = 'layout-mode-btn px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer bg-gold-500/20 text-gold-300 border border-gold-500/40';
+        renderTree();
+        fitToScreen();
+      };
+    });
+
+    // Live Search
+    elSearchInput.addEventListener('input', () => {
+      const q = elSearchInput.value.trim().toLowerCase();
+      const clearBtn = document.getElementById('clear-search-btn');
+      if (!q) {
+        elSearchResults.classList.add('hidden');
+        clearBtn.classList.add('hidden');
+        return;
+      }
+      clearBtn.classList.remove('hidden');
+
+      const matches = [];
+      state.characters.forEach(c => {
+        const hay = `${c.name} ${c.houseName} ${c.titles.join(' ')}`.toLowerCase();
+        if (hay.includes(q)) matches.push(c);
+      });
+
+      if (matches.length === 0) {
+        elSearchResults.innerHTML = `<div class="p-3 text-xs text-slate-400 italic">No nobles or titles match "${escapeHtml(q)}"</div>`;
+      } else {
+        elSearchResults.innerHTML = matches.slice(0, 12).map(m => `
+          <button onclick="focusOnCharacter(${m.id}); document.getElementById('search-results').classList.add('hidden');"
+            class="w-full px-3 py-2 flex items-center justify-between hover:bg-obsidian-800 text-left transition cursor-pointer">
+            <div>
+              <div class="text-xs font-semibold text-slate-100">${escapeHtml(m.name)} <span class="text-slate-400 font-normal">(${escapeHtml(m.houseName)})</span></div>
+              ${m.titles.length ? `<div class="text-[11px] text-gold-400 truncate">♛ ${escapeHtml(m.titles.join(', '))}</div>` : ''}
+            </div>
+            <span class="text-[10px] font-mono text-slate-500">#${m.id}</span>
+          </button>
+        `).join('');
+      }
+      elSearchResults.classList.remove('hidden');
+    });
+
+    document.getElementById('clear-search-btn').onclick = () => {
+      elSearchInput.value = '';
+      elSearchResults.classList.add('hidden');
+      document.getElementById('clear-search-btn').classList.add('hidden');
+    };
+
+    // Export Standalone SVG
+    document.getElementById('btn-export-svg').onclick = () => {
+      const { width, height } = state.bounds;
+      let exportSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`;
+      exportSvg += `<rect width="100%" height="100%" fill="#0b0c12"/>`;
+      exportSvg += elSvg.innerHTML;
+
+      state.characters.forEach(c => {
+        if (state.selectedHouse !== 'ALL' && c.houseName !== state.selectedHouse) return;
+        exportSvg += `
+          <g transform="translate(${c.x}, ${c.y})">
+            <rect width="${CARD_W}" height="${CARD_H}" rx="14" fill="#141722" stroke="${c.palette.primary}" stroke-width="1.5"/>
+            <text x="14" y="28" fill="#f8fafc" font-family="Georgia, serif" font-weight="bold" font-size="14">${escapeHtml(c.name)} ${c.dead ? '✝' : ''}</text>
+            <text x="14" y="45" fill="${c.palette.badge}" font-family="sans-serif" font-size="11">${escapeHtml(c.houseName)}</text>
+            <text x="14" y="70" fill="#e5c158" font-family="sans-serif" font-size="11">${c.titles.length ? '♛ ' + escapeHtml(c.titles.join(', ')) : ''}</text>
+            <text x="14" y="98" fill="#94a3b8" font-family="sans-serif" font-size="10">b. ${c.birthYear ?? '?'}${c.dead ? ' – †' + (c.deathYear ?? '?') : ''}</text>
+          </g>
+        `;
+      });
+      exportSvg += `</svg>`;
+
+      const blob = new Blob([exportSvg], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `dynasty-chronicle-${state.worldYear}.svg`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast('Exported SVG chronicle');
+    };
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // Initialize on load: automatically fetch ./data.json from the same directory, falling back to SAMPLE_JSON
+    window.addEventListener('DOMContentLoaded', () => {
+      // Collapse editor drawer on small mobile screens initially so user sees the tree right away
+      if (window.innerWidth < 640) {
+        elJsonDrawer.classList.add('-ml-[100%]');
+      }
+      loadDefaultDataJson(true);
+    });
+
+    window.addEventListener('resize', () => {
+      fitToScreen();
+    });
+  </script>
+</body>
+</html>
