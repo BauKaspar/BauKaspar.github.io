@@ -1,0 +1,1809 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chronicle of Houses — Dynasty & Family Tree Viewer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['Cinzel', 'Georgia', 'serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            parchment: {
+              50: '#fcfaf5',
+              100: '#f7f1e3',
+              200: '#ede0c4',
+              300: '#dfca9f',
+              800: '#2d261e',
+              900: '#1c1813',
+            },
+            royal: {
+              gold: '#d4af37',
+              amber: '#f59e0b',
+              crimson: '#9f1239',
+              slate: '#0f131a',
+              card: '#161c26',
+              border: '#273142',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom subtle scrollbar & canvas styling */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 19, 26, 0.4);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(212, 175, 55, 0.35);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(212, 175, 55, 0.65);
+    }
+
+    .tree-canvas-bg {
+      background-color: #0b0e14;
+      background-image:
+        radial-gradient(circle at 50% 35%, rgba(212, 175, 55, 0.06), transparent 65%),
+        linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+      background-size: 100% 100%, 36px 36px, 36px 36px;
+    }
+
+    .light .tree-canvas-bg {
+      background-color: #f5efe2;
+      background-image:
+        radial-gradient(circle at 50% 35%, rgba(180, 130, 40, 0.08), transparent 65%),
+        linear-gradient(to right, rgba(120, 90, 40, 0.06) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(120, 90, 40, 0.06) 1px, transparent 1px);
+      background-size: 100% 100%, 36px 36px, 36px 36px;
+    }
+
+    .node-card {
+      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, opacity 0.2s ease;
+    }
+    .node-card:hover {
+      transform: translateY(-2px);
+    }
+
+    /* Prevent text selection during canvas drag */
+    .grabbing {
+      cursor: grabbing !important;
+      user-select: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 dark:bg-royal-slate text-slate-900 dark:text-slate-100 font-sans antialiased h-screen flex flex-col overflow-hidden selection:bg-amber-500/30 selection:text-amber-200">
+
+  <!-- Top Chronicle Header -->
+  <header class="flex-none border-b border-slate-300 dark:border-royal-border bg-parchment-50/95 dark:bg-royal-card/95 backdrop-blur-md z-30 px-3 sm:px-5 py-2.5 shadow-sm">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <!-- Title & World Year -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500/20 to-amber-700/20 border border-amber-500/40 flex items-center justify-center text-amber-500 shadow-inner shrink-0">
+          <!-- Crown / Heraldry SVG -->
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 17l2-11 5 4 3-6 3 6 5-4 2 11H2z" />
+            <path d="M2 21h20" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="font-serif text-base sm:text-lg font-bold tracking-wide text-slate-900 dark:text-parchment-100">
+              Chronicle of Houses
+            </h1>
+            <span id="worldYearBadge" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+              <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              Year 1355 AD
+            </span>
+            <span class="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-300/70 dark:border-slate-700">
+              Read-Only Archive
+            </span>
+          </div>
+          <!-- Data Source Indicator -->
+          <div class="flex items-center gap-2 mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            <span id="dataSourceDot" class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span>
+            <span id="dataSourceText" class="truncate max-w-[230px] sm:max-w-md">Initializing chronicle...</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Data Controls & View Switcher -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <!-- View Switcher Tabs -->
+        <div class="inline-flex rounded-xl bg-slate-200/80 dark:bg-slate-900/90 p-1 border border-slate-300 dark:border-royal-border">
+          <button id="btnViewTree" onclick="setViewMode('tree')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 bg-white dark:bg-royal-card text-amber-700 dark:text-amber-300 shadow-sm">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v6m0 0l-6 6m6-6l6 6M6 15v6m12-6v6"/></svg>
+            Dynastic Tree
+          </button>
+          <button id="btnViewRoster" onclick="setViewMode('roster')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            Houses & Roster
+          </button>
+        </div>
+
+        <!-- Reload data.txt button -->
+        <button onclick="loadDataFromFetch()" title="Re-fetch ./data.txt from same folder" class="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-200/70 dark:bg-slate-800 hover:bg-slate-300/70 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          <span class="hidden sm:inline">Reload data.txt</span>
+        </button>
+
+        <!-- Local File Picker Fallback for file:// usage -->
+        <label title="Open a local data.txt file directly (useful when viewing via file://)" class="cursor-pointer px-2.5 py-1.5 rounded-xl text-xs font-medium bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 border border-amber-500/35 transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <span>Open data.txt</span>
+          <input id="localFileInput" type="file" accept=".txt,.json,text/plain,application/json" class="hidden" onchange="handleLocalFileSelect(event)" />
+        </label>
+
+        <!-- Theme Toggle -->
+        <button onclick="toggleTheme()" title="Toggle Light/Dark Parchment Theme" class="p-2 rounded-xl bg-slate-200/70 dark:bg-slate-800 hover:bg-slate-300/70 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 transition">
+          <svg id="iconSun" class="w-4 h-4 hidden dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          <svg id="iconMoon" class="w-4 h-4 block dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Filter & Search Bar -->
+    <div class="mt-2.5 pt-2.5 border-t border-slate-200 dark:border-slate-800/80 flex flex-wrap items-center gap-2">
+      <!-- Search Input -->
+      <div class="relative flex-1 min-w-[180px] max-w-xs">
+        <svg class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input id="searchInput" type="text" placeholder="Search name, house, or title..." oninput="onFilterChange()" class="w-full pl-8 pr-7 py-1.5 rounded-xl text-xs bg-white dark:bg-slate-900/90 border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-amber-500 text-slate-800 dark:text-slate-100 placeholder-slate-400" />
+        <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 text-xs px-1">✕</button>
+      </div>
+
+      <!-- House Selector -->
+      <div class="flex items-center gap-1.5">
+        <label for="houseSelect" class="text-[11px] font-medium text-slate-500 dark:text-slate-400 hidden sm:inline">House:</label>
+        <select id="houseSelect" onchange="onFilterChange()" class="py-1.5 px-2.5 rounded-xl text-xs font-medium bg-white dark:bg-slate-900/90 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:border-amber-500">
+          <option value="ALL">All Houses (Unified Realm)</option>
+        </select>
+      </div>
+
+      <!-- Status Pills -->
+      <div class="inline-flex rounded-xl bg-slate-200/70 dark:bg-slate-900/90 p-0.5 border border-slate-300 dark:border-slate-800 text-[11px] font-medium">
+        <button data-status="all" onclick="setStatusFilter('all')" class="status-pill px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-amber-300 shadow-sm">All</button>
+        <button data-status="living" onclick="setStatusFilter('living')" class="status-pill px-2.5 py-1 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">Living</button>
+        <button data-status="deceased" onclick="setStatusFilter('deceased')" class="status-pill px-2.5 py-1 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">Deceased †</button>
+        <button data-status="titled" onclick="setStatusFilter('titled')" class="status-pill px-2.5 py-1 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">Rulers ♛</button>
+      </div>
+
+      <!-- Realm Summary Stats -->
+      <div id="realmStats" class="ml-auto hidden lg:flex items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Banner for subtle status feedback -->
+  <div id="statusToast" class="hidden fixed bottom-4 left-4 z-50 max-w-sm px-3.5 py-2.5 rounded-xl bg-slate-900/95 text-slate-100 border border-amber-500/40 shadow-xl text-xs flex items-center gap-2.5 backdrop-blur-md">
+    <span id="statusToastIcon" class="text-amber-400">ℹ</span>
+    <span id="statusToastMsg">Message</span>
+  </div>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 flex overflow-hidden relative">
+
+    <!-- VIEW 1: INTERACTIVE DYNASTIC TREE CANVAS -->
+    <section id="treeViewContainer" class="flex-1 relative overflow-hidden tree-canvas-bg cursor-grab">
+      <!-- Pan & Zoom Viewport -->
+      <div id="treeViewport" class="absolute inset-0 origin-top-left will-change-transform">
+        <!-- SVG Relationship Edges Layer -->
+        <svg id="treeEdgesSvg" class="absolute top-0 left-0 overflow-visible pointer-events-none" width="4000" height="3000"></svg>
+        <!-- HTML Character Nodes Layer -->
+        <div id="treeNodesLayer" class="absolute top-0 left-0"></div>
+      </div>
+
+      <!-- Legend & Helper Overlay (Bottom-Left) -->
+      <div class="absolute bottom-3 left-3 z-20 pointer-events-none flex flex-col gap-1.5">
+        <div class="pointer-events-auto inline-flex flex-wrap items-center gap-3 px-3 py-1.5 rounded-xl bg-white/90 dark:bg-royal-card/90 backdrop-blur-md border border-slate-300 dark:border-royal-border shadow-md text-[11px] text-slate-600 dark:text-slate-300">
+          <span class="flex items-center gap-1.5">
+            <span class="w-4 h-0.5 bg-amber-500 inline-block"></span>
+            <span class="w-2 h-2 rounded-full border border-amber-500 bg-amber-500/30 -ml-2.5"></span>
+            Marriage Union
+          </span>
+          <span class="flex items-center gap-1.5">
+            <span class="w-4 h-0.5 bg-slate-400 dark:bg-slate-500 inline-block"></span>
+            Lineage / Descent
+          </span>
+          <span class="flex items-center gap-1.5">
+            <span class="text-amber-500 font-bold">♛</span>
+            Landed Title
+          </span>
+          <span class="flex items-center gap-1.5">
+            <span class="text-rose-400 font-bold">†</span>
+            Deceased
+          </span>
+        </div>
+      </div>
+
+      <!-- Zoom & Navigation Controls (Bottom-Right or Left of Dossier) -->
+      <div class="absolute top-3 left-3 z-20 flex flex-col gap-1.5 bg-white/90 dark:bg-royal-card/90 backdrop-blur-md p-1.5 rounded-xl border border-slate-300 dark:border-royal-border shadow-lg">
+        <button onclick="zoomBy(0.18)" title="Zoom In" class="p-2 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+        <button onclick="zoomBy(-0.18)" title="Zoom Out" class="p-2 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+        <div class="h-px bg-slate-300 dark:bg-slate-700 my-0.5"></div>
+        <button onclick="fitTreeToScreen()" title="Fit Tree to Screen" class="p-2 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+        </button>
+        <button id="btnCenterSelected" onclick="centerOnSelected()" title="Center on Selected Character" class="p-2 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 text-amber-600 dark:text-amber-400 transition disabled:opacity-35" disabled>
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- VIEW 2: HOUSES & ROSTER DIRECTORY -->
+    <section id="rosterViewContainer" class="hidden flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-100/70 dark:bg-royal-slate">
+      <div id="rosterGrid" class="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 pb-12">
+        <!-- House cards rendered dynamically -->
+      </div>
+    </section>
+
+    <!-- RIGHT SIDEBAR: CHARACTER DOSSIER DRAWER -->
+    <aside id="dossierPanel" class="w-full sm:w-96 flex-none border-l border-slate-300 dark:border-royal-border bg-parchment-50 dark:bg-royal-card overflow-y-auto z-20 transition-all duration-200 shadow-2xl hidden lg:block">
+      <div id="dossierContent" class="p-4 sm:p-5">
+        <!-- Populated dynamically -->
+      </div>
+    </aside>
+
+  </main>
+
+  <script>
+    /**
+     * Exact sample data provided by user as resilient fallback
+     * when ./data.txt cannot be fetched (e.g., file:// protocol or sandbox preview).
+     */
+    const FALLBACK_DATA = {
+      "year": 1355,
+      "houses": [
+        {
+          "name": "Barbos",
+          "characters": [
+            { "id": 4, "name": "Nicholas", "birthYear": 1321, "titles": [], "fatherId": -1, "motherId": -1, "spouseId": -1 }
+          ]
+        },
+        {
+          "name": "from Wąsokoccy",
+          "characters": [
+            { "id": 5, "name": "Mieszko", "birthYear": 1324, "titles": ["Kingdom of Poland"], "fatherId": -1, "motherId": -1, "spouseId": -1 }
+          ]
+        },
+        {
+          "name": "Kossy",
+          "characters": [
+            { "id": 6, "name": "Stephan", "birthYear": 1320, "titles": ["Halych"], "fatherId": -1, "motherId": -1, "spouseId": -1 }
+          ]
+        },
+        {
+          "name": "De Rivelin",
+          "characters": [
+            { "id": 7, "name": "Valen", "birthYear": 1285, "dead": true, "deathYear": 1340, "titles": [], "fatherId": -1, "motherId": -1, "spouseId": -1 },
+            { "id": 15, "name": "Arland", "birthYear": 1318, "titles": ["Mazovia"], "fatherId": 7, "motherId": -1, "spouseId": -1 },
+            { "id": 16, "name": "Laurence", "birthYear": 1321, "titles": [], "fatherId": 7, "motherId": -1, "spouseId": -1 },
+            { "id": 17, "name": "Margaret", "birthYear": 1327, "female": true, "titles": [], "fatherId": 7, "motherId": -1, "spouseId": -1 }
+          ]
+        },
+        {
+          "name": "Vulpihov",
+          "characters": [
+            { "id": 8, "name": "Dimitri", "birthYear": 1322, "titles": ["Volhynia"], "fatherId": -1, "motherId": -1, "spouseId": 14 },
+            { "id": 23, "name": "Adelaide", "birthYear": 1352, "female": true, "titles": [], "fatherId": 8, "motherId": 14, "spouseId": -1 }
+          ]
+        },
+        {
+          "name": "Viktorevitch",
+          "characters": [
+            { "id": 9, "name": "Henryk", "birthYear": 1287, "dead": true, "deathYear": 1348, "titles": [], "fatherId": -1, "motherId": -1, "spouseId": -1 },
+            { "id": 18, "name": "Victor", "birthYear": 1320, "titles": ["Greater Poland"], "fatherId": 9, "motherId": -1, "spouseId": -1 },
+            { "id": 19, "name": "Henryk", "birthYear": 1324, "titles": [], "fatherId": 9, "motherId": -1, "spouseId": -1 },
+            { "id": 20, "name": "Ian", "birthYear": 1330, "titles": [], "fatherId": 9, "motherId": -1, "spouseId": -1 }
+          ]
+        },
+        {
+          "name": "Bananuget",
+          "characters": [
+            { "id": 10, "name": "Alexander", "birthYear": 1332, "titles": ["Leczyca"], "fatherId": -1, "motherId": -1, "spouseId": -1 }
+          ]
+        },
+        {
+          "name": "Sandomierchyk",
+          "characters": [
+            { "id": 11, "name": "Jan", "birthYear": 1315, "dead": true, "deathYear": 1354, "titles": [], "fatherId": -1, "motherId": -1, "spouseId": 13 },
+            { "id": 13, "name": "Anna", "birthYear": 1310, "female": true, "titles": [], "fatherId": -1, "motherId": -1, "spouseId": 11 },
+            { "id": 14, "name": "Mary", "birthYear": 1333, "female": true, "titles": [], "fatherId": 11, "motherId": 13, "spouseId": 8 }
+          ]
+        }
+      ],
+      "related": []
+    };
+
+    // Deterministic medieval crest color palette per house
+    const HOUSE_PALETTES = [
+      { bg: 'bg-amber-500/15', border: 'border-amber-500/50', text: 'text-amber-600 dark:text-amber-300', hex: '#d97706' },
+      { bg: 'bg-rose-500/15', border: 'border-rose-500/50', text: 'text-rose-600 dark:text-rose-300', hex: '#e11d48' },
+      { bg: 'bg-emerald-500/15', border: 'border-emerald-500/50', text: 'text-emerald-600 dark:text-emerald-300', hex: '#059669' },
+      { bg: 'bg-sky-500/15', border: 'border-sky-500/50', text: 'text-sky-600 dark:text-sky-300', hex: '#0284c7' },
+      { bg: 'bg-purple-500/15', border: 'border-purple-500/50', text: 'text-purple-600 dark:text-purple-300', hex: '#9333ea' },
+      { bg: 'bg-orange-500/15', border: 'border-orange-500/50', text: 'text-orange-600 dark:text-orange-300', hex: '#ea580c' },
+      { bg: 'bg-teal-500/15', border: 'border-teal-500/50', text: 'text-teal-600 dark:text-teal-300', hex: '#0d9488' },
+      { bg: 'bg-indigo-500/15', border: 'border-indigo-500/50', text: 'text-indigo-600 dark:text-indigo-300', hex: '#4f46e5' },
+    ];
+
+    // Global Application State (Strictly Read-Only regarding source data)
+    const state = {
+      rawData: null,
+      year: 1355,
+      houses: [],
+      charactersById: new Map(),
+      allCharacters: [],
+      houseColorMap: new Map(),
+      selectedId: null,
+      viewMode: 'tree', // 'tree' | 'roster'
+      filters: {
+        search: '',
+        house: 'ALL',
+        status: 'all', // 'all' | 'living' | 'deceased' | 'titled'
+      },
+      // Pan & Zoom state
+      transform: { x: 60, y: 40, scale: 1 },
+      nodePositions: new Map(), // id -> { x, y, width, height }
+      isDragging: false,
+      dragStart: { x: 0, y: 0 },
+      hasDragged: false,
+    };
+
+    // Layout constants for Tree nodes
+    const NODE_W = 216;
+    const NODE_H = 104;
+    const SPOUSE_GAP = 42;
+    const UNIT_GAP = 56;
+    const COMPONENT_GAP = 95;
+    const GEN_HEIGHT = 185;
+
+    /**
+     * Initialize application on page load
+     */
+    window.addEventListener('DOMContentLoaded', () => {
+      initPanZoomListeners();
+      loadDataFromFetch();
+    });
+
+    /**
+     * Attempt to fetch ./data.txt from the same directory.
+     * Falls back seamlessly to FALLBACK_DATA if running under file:// or if missing.
+     */
+    async function loadDataFromFetch() {
+      updateSourceBadge('loading', 'Reading ./data.txt...');
+      try {
+        // Cache-busting query param ensures fresh reads when user updates data.txt
+        const response = await fetch('./data.txt?t=' + Date.now(), { cache: 'no-store' });
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        const text = await response.text();
+        const parsed = JSON.parse(text);
+        validateChronicleData(parsed);
+        ingestChronicleData(parsed, 'file', 'Loaded live from ./data.txt');
+        showToast('Loaded chronicle from ./data.txt');
+      } catch (err) {
+        console.warn('Could not fetch ./data.txt directly (normal on file:// or preview). Using embedded sample.', err);
+        ingestChronicleData(
+          FALLBACK_DATA,
+          'fallback',
+          'Showing embedded sample (./data.txt blocked by browser or not found — use "Open data.txt" if local)'
+        );
+      }
+    }
+
+    /**
+     * Handle manual file input selection (for users opening index.html directly via file://)
+     */
+    function handleLocalFileSelect(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          validateChronicleData(parsed);
+          ingestChronicleData(parsed, 'file', `Loaded local file: ${file.name}`);
+          showToast(`Successfully loaded ${file.name}`);
+        } catch (err) {
+          showToast(`Invalid JSON format in ${file.name}: ${err.message}`, true);
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    /**
+     * Ensure incoming JSON matches expected dynasty structure
+     */
+    function validateChronicleData(data) {
+      if (!data || typeof data !== 'object' || !Array.isArray(data.houses)) {
+        throw new Error('Missing "houses" array in JSON.');
+      }
+    }
+
+    /**
+     * Parse, index, and link all characters across all houses
+     */
+    function ingestChronicleData(data, sourceType, sourceLabel) {
+      state.rawData = data;
+      state.year = typeof data.year === 'number' ? data.year : 1355;
+      state.houses = data.houses || [];
+      state.charactersById.clear();
+      state.allCharacters = [];
+      state.houseColorMap.clear();
+
+      // Assign house colors & index characters
+      state.houses.forEach((house, idx) => {
+        const palette = HOUSE_PALETTES[idx % HOUSE_PALETTES.length];
+        state.houseColorMap.set(house.name, palette);
+
+        const members = Array.isArray(house.characters) ? house.characters : [];
+        members.forEach((rawChar) => {
+          const charObj = {
+            id: rawChar.id,
+            name: rawChar.name || `Unknown #${rawChar.id}`,
+            house: house.name,
+            birthYear: rawChar.birthYear ?? null,
+            dead: Boolean(rawChar.dead),
+            deathYear: rawChar.deathYear ?? null,
+            female: Boolean(rawChar.female),
+            titles: Array.isArray(rawChar.titles) ? rawChar.titles : [],
+            fatherId: typeof rawChar.fatherId === 'number' ? rawChar.fatherId : -1,
+            motherId: typeof rawChar.motherId === 'number' ? rawChar.motherId : -1,
+            spouseId: typeof rawChar.spouseId === 'number' ? rawChar.spouseId : -1,
+            childrenIds: [],
+            siblingIds: [],
+            generation: 0,
+          };
+          state.charactersById.set(charObj.id, charObj);
+          state.allCharacters.push(charObj);
+        });
+      });
+
+      // Build reverse links (children & symmetric spouses)
+      state.allCharacters.forEach((char) => {
+        if (char.fatherId !== -1 && state.charactersById.has(char.fatherId)) {
+          const father = state.charactersById.get(char.fatherId);
+          if (!father.childrenIds.includes(char.id)) father.childrenIds.push(char.id);
+        }
+        if (char.motherId !== -1 && state.charactersById.has(char.motherId)) {
+          const mother = state.charactersById.get(char.motherId);
+          if (!mother.childrenIds.includes(char.id)) mother.childrenIds.push(char.id);
+        }
+        // Ensure bidirectional spouse reference even if only one side listed it
+        if (char.spouseId !== -1 && state.charactersById.has(char.spouseId)) {
+          const spouse = state.charactersById.get(char.spouseId);
+          if (spouse.spouseId === -1) {
+            spouse.spouseId = char.id;
+          }
+        }
+      });
+
+      // Sort children by birthYear ascending
+      state.allCharacters.forEach((char) => {
+        char.childrenIds.sort((aId, bId) => {
+          const a = state.charactersById.get(aId);
+          const b = state.charactersById.get(bId);
+          return (a?.birthYear || 0) - (b?.birthYear || 0);
+        });
+      });
+
+      // Compute siblings (shared father or shared mother)
+      state.allCharacters.forEach((char) => {
+        const sibSet = new Set();
+        if (char.fatherId !== -1 && state.charactersById.has(char.fatherId)) {
+          state.charactersById.get(char.fatherId).childrenIds.forEach((cid) => {
+            if (cid !== char.id) sibSet.add(cid);
+          });
+        }
+        if (char.motherId !== -1 && state.charactersById.has(char.motherId)) {
+          state.charactersById.get(char.motherId).childrenIds.forEach((cid) => {
+            if (cid !== char.id) sibSet.add(cid);
+          });
+        }
+        char.siblingIds = Array.from(sibSet).sort((aId, bId) => {
+          const a = state.charactersById.get(aId);
+          const b = state.charactersById.get(bId);
+          return (a?.birthYear || 0) - (b?.birthYear || 0);
+        });
+      });
+
+      // Compute generations across the unified graph
+      computeGenerations();
+
+      // Update Header UI
+      document.getElementById('worldYearBadge').innerHTML = `
+        <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        Year ${state.year} AD
+      `;
+      updateSourceBadge(sourceType, sourceLabel);
+      populateHouseDropdown();
+      updateRealmStats();
+
+      // Select an interesting default character (e.g., Dimitri of Vulpihov who links two houses, or first character)
+      if (!state.selectedId || !state.charactersById.has(state.selectedId)) {
+        const defaultChar = state.charactersById.get(8) || state.allCharacters[0] || null;
+        state.selectedId = defaultChar ? defaultChar.id : null;
+      }
+
+      renderAll();
+      setTimeout(() => fitTreeToScreen(), 50);
+    }
+
+    /**
+     * Compute topological generations so parents sit above children
+     * and spouses share the same horizontal generation tier.
+     */
+    function computeGenerations() {
+      const chars = state.allCharacters;
+      if (chars.length === 0) return;
+
+      // Step 1: Longest path from root ancestors (memoized with cycle guard)
+      const memo = new Map();
+      function getDepth(id, visiting = new Set()) {
+        if (memo.has(id)) return memo.get(id);
+        if (visiting.has(id)) return 0;
+        visiting.add(id);
+
+        const c = state.charactersById.get(id);
+        if (!c) return 0;
+
+        let parentDepth = -1;
+        if (c.fatherId !== -1 && state.charactersById.has(c.fatherId)) {
+          parentDepth = Math.max(parentDepth, getDepth(c.fatherId, visiting));
+        }
+        if (c.motherId !== -1 && state.charactersById.has(c.motherId)) {
+          parentDepth = Math.max(parentDepth, getDepth(c.motherId, visiting));
+        }
+        visiting.delete(id);
+        const depth = parentDepth + 1;
+        memo.set(id, depth);
+        return depth;
+      }
+
+      chars.forEach((c) => {
+        c.generation = getDepth(c.id);
+      });
+
+      // Step 2: Iteratively align spouses to the max generation of the pair
+      // and push children below their parents
+      for (let iter = 0; iter < 10; iter++) {
+        let changed = false;
+        chars.forEach((c) => {
+          if (c.spouseId !== -1 && state.charactersById.has(c.spouseId)) {
+            const sp = state.charactersById.get(c.spouseId);
+            const maxGen = Math.max(c.generation, sp.generation);
+            if (c.generation !== maxGen || sp.generation !== maxGen) {
+              c.generation = maxGen;
+              sp.generation = maxGen;
+              changed = true;
+            }
+          }
+          if (c.fatherId !== -1 && state.charactersById.has(c.fatherId)) {
+            const f = state.charactersById.get(c.fatherId);
+            if (c.generation <= f.generation) {
+              c.generation = f.generation + 1;
+              changed = true;
+            }
+          }
+          if (c.motherId !== -1 && state.charactersById.has(c.motherId)) {
+            const m = state.charactersById.get(c.motherId);
+            if (c.generation <= m.generation) {
+              c.generation = m.generation + 1;
+              changed = true;
+            }
+          }
+        });
+        if (!changed) break;
+      }
+    }
+
+    /**
+     * Format House display label gracefully (handles "Barbos" -> "House Barbos", "from Wąsokoccy" -> "from Wąsokoccy")
+     */
+    function formatHouseLabel(houseName) {
+      if (!houseName) return 'Lowborn';
+      if (houseName.toLowerCase().startsWith('from ') || houseName.toLowerCase().startsWith('house ')) {
+        return houseName;
+      }
+      return `House ${houseName}`;
+    }
+
+    /**
+     * Calculate character's age or age at death based on state.year
+     */
+    function getAgeInfo(char) {
+      if (char.birthYear == null) return { text: 'Age unknown', age: null };
+      if (char.dead) {
+        if (char.deathYear != null) {
+          const ageAtDeath = Math.max(0, char.deathYear - char.birthYear);
+          return { text: `Died age ${ageAtDeath}`, age: ageAtDeath };
+        }
+        return { text: 'Deceased', age: null };
+      }
+      const currentAge = Math.max(0, state.year - char.birthYear);
+      return { text: `Age ${currentAge}`, age: currentAge };
+    }
+
+    /**
+     * Check if a character matches current Search & Status filters
+     */
+    function matchesFilter(char) {
+      const { search, status } = state.filters;
+      if (status === 'living' && char.dead) return false;
+      if (status === 'deceased' && !char.dead) return false;
+      if (status === 'titled' && (!char.titles || char.titles.length === 0)) return false;
+
+      if (search.trim() !== '') {
+        const q = search.trim().toLowerCase();
+        const nameMatch = char.name.toLowerCase().includes(q);
+        const houseMatch = char.house.toLowerCase().includes(q);
+        const titleMatch = char.titles.some((t) => t.toLowerCase().includes(q));
+        if (!nameMatch && !houseMatch && !titleMatch) return false;
+      }
+      return true;
+    }
+
+    /**
+     * Determine visible character set when a specific House filter is active
+     * (Includes the House's members PLUS their direct spouses and parents/children across houses so lineages stay intact!)
+     */
+    function getScopedCharacterIds() {
+      const houseFilter = state.filters.house;
+      if (houseFilter === 'ALL') {
+        return new Set(state.allCharacters.map((c) => c.id));
+      }
+
+      const scoped = new Set();
+      state.allCharacters.forEach((c) => {
+        if (c.house === houseFilter) {
+          scoped.add(c.id);
+          // Include cross-house spouse
+          if (c.spouseId !== -1 && state.charactersById.has(c.spouseId)) {
+            scoped.add(c.spouseId);
+          }
+          // Include cross-house parents
+          if (c.fatherId !== -1 && state.charactersById.has(c.fatherId)) {
+            scoped.add(c.fatherId);
+          }
+          if (c.motherId !== -1 && state.charactersById.has(c.motherId)) {
+            scoped.add(c.motherId);
+          }
+          // Include cross-house children
+          c.childrenIds.forEach((cid) => scoped.add(cid));
+        }
+      });
+      return scoped;
+    }
+
+    /**
+     * Get immediate bloodline & marriage relations for highlight emphasis
+     */
+    function getHighlightedIds(selectedId) {
+      const set = new Set();
+      if (!selectedId || !state.charactersById.has(selectedId)) return set;
+      const c = state.charactersById.get(selectedId);
+      set.add(c.id);
+      if (c.spouseId !== -1) set.add(c.spouseId);
+      if (c.fatherId !== -1) set.add(c.fatherId);
+      if (c.motherId !== -1) set.add(c.motherId);
+      c.childrenIds.forEach((id) => set.add(id));
+      c.siblingIds.forEach((id) => set.add(id));
+      return set;
+    }
+
+    /**
+     * Master Render Function
+     */
+    function renderAll() {
+      renderTree();
+      renderRoster();
+      renderDossier();
+      updateCenterButtonState();
+    }
+
+    /**
+     * Compute clean non-overlapping coordinates & render the Dynastic Tree (SVG edges + HTML cards)
+     */
+    function renderTree() {
+      const edgesSvg = document.getElementById('treeEdgesSvg');
+      const nodesLayer = document.getElementById('treeNodesLayer');
+      edgesSvg.innerHTML = '';
+      nodesLayer.innerHTML = '';
+      state.nodePositions.clear();
+
+      const scopedIds = getScopedCharacterIds();
+      const visibleChars = state.allCharacters.filter((c) => scopedIds.has(c.id));
+
+      if (visibleChars.length === 0) {
+        nodesLayer.innerHTML = `
+          <div class="p-8 text-center text-slate-400">
+            No dynasty members found for this selection.
+          </div>
+        `;
+        return;
+      }
+
+      // 1. Group visible characters into connected components (dynastic clusters)
+      const visited = new Set();
+      const components = [];
+
+      visibleChars.forEach((char) => {
+        if (visited.has(char.id)) return;
+        const comp = [];
+        const queue = [char.id];
+        visited.add(char.id);
+
+        while (queue.length > 0) {
+          const currId = queue.shift();
+          const curr = state.charactersById.get(currId);
+          if (!curr) continue;
+          comp.push(curr);
+
+          const neighbors = [
+            curr.spouseId,
+            curr.fatherId,
+            curr.motherId,
+            ...curr.childrenIds,
+          ];
+          neighbors.forEach((nId) => {
+            if (nId !== -1 && scopedIds.has(nId) && !visited.has(nId)) {
+              visited.add(nId);
+              queue.push(nId);
+            }
+          });
+        }
+        components.push(comp);
+      });
+
+      // Sort components: multi-member dynasties first, then alphabetically by primary house
+      components.sort((a, b) => {
+        if (b.length !== a.length) return b.length - a.length;
+        return a[0].house.localeCompare(b[0].house);
+      });
+
+      // 2. Layout each connected component horizontally by generation & family units
+      let currentXOffset = 60;
+      const topMargin = 55;
+
+      components.forEach((comp) => {
+        // Group component members by generation
+        const genMap = new Map();
+        let minGen = Infinity;
+        let maxGen = -Infinity;
+
+        comp.forEach((c) => {
+          minGen = Math.min(minGen, c.generation);
+          maxGen = Math.max(maxGen, c.generation);
+          if (!genMap.has(c.generation)) genMap.set(c.generation, []);
+          genMap.get(c.generation).push(c);
+        });
+
+        // Build horizontal "units" (either a Married Couple [A, B] or a Single individual [A]) per generation
+        const genUnits = new Map();
+        for (let g = minGen; g <= maxGen; g++) {
+          const members = genMap.get(g) || [];
+          // Sort members so siblings / parent-ordered children stay contiguous
+          members.sort((a, b) => {
+            const pA = a.fatherId !== -1 ? a.fatherId : a.motherId;
+            const pB = b.fatherId !== -1 ? b.fatherId : b.motherId;
+            if (pA !== pB) return pA - pB;
+            return (a.birthYear || 0) - (b.birthYear || 0);
+          });
+
+          const placedInGen = new Set();
+          const units = [];
+
+          members.forEach((m) => {
+            if (placedInGen.has(m.id)) return;
+            placedInGen.add(m.id);
+
+            if (
+              m.spouseId !== -1 &&
+              scopedIds.has(m.spouseId) &&
+              genMap.get(g)?.some((x) => x.id === m.spouseId) &&
+              !placedInGen.has(m.spouseId)
+            ) {
+              const spouse = state.charactersById.get(m.spouseId);
+              placedInGen.add(spouse.id);
+              // Keep husband on left, wife on right for visual consistency
+              const pair = m.female && !spouse.female ? [spouse, m] : [m, spouse];
+              units.push({ members: pair, width: NODE_W * 2 + SPOUSE_GAP });
+            } else {
+              units.push({ members: [m], width: NODE_W });
+            }
+          });
+
+          genUnits.set(g, units);
+        }
+
+        // Compute total width of each generation row in this component to center-align rows
+        let maxRowWidth = 0;
+        const rowWidths = new Map();
+        for (let g = minGen; g <= maxGen; g++) {
+          const units = genUnits.get(g) || [];
+          const w = units.reduce((acc, u, i) => acc + u.width + (i > 0 ? UNIT_GAP : 0), 0);
+          rowWidths.set(g, w);
+          maxRowWidth = Math.max(maxRowWidth, w);
+        }
+
+        // Position every node in this component
+        for (let g = minGen; g <= maxGen; g++) {
+          const units = genUnits.get(g) || [];
+          const rowW = rowWidths.get(g);
+          let cursorX = currentXOffset + (maxRowWidth - rowW) / 2;
+          const posY = topMargin + (g - minGen) * GEN_HEIGHT;
+
+          units.forEach((unit) => {
+            unit.members.forEach((member, idx) => {
+              const nodeX = cursorX + idx * (NODE_W + SPOUSE_GAP);
+              state.nodePositions.set(member.id, {
+                x: nodeX,
+                y: posY,
+                width: NODE_W,
+                height: NODE_H,
+              });
+            });
+            cursorX += unit.width + UNIT_GAP;
+          });
+        }
+
+        currentXOffset += maxRowWidth + COMPONENT_GAP;
+      });
+
+      // Resize SVG layer to encompass entire tree
+      const totalWidth = Math.max(2400, currentXOffset + 400);
+      const totalHeight = Math.max(1600, 1200);
+      edgesSvg.setAttribute('width', totalWidth);
+      edgesSvg.setAttribute('height', totalHeight);
+
+      // 3. Render SVG Relationship Edges (Marriages & Parent-Child Lineage)
+      const highlightedSet = getHighlightedIds(state.selectedId);
+      const drawnMarriages = new Set();
+
+      // 3A. Marriage connectors
+      visibleChars.forEach((char) => {
+        if (char.spouseId === -1 || !state.nodePositions.has(char.spouseId)) return;
+        const pairKey = [Math.min(char.id, char.spouseId), Math.max(char.id, char.spouseId)].join('-');
+        if (drawnMarriages.has(pairKey)) return;
+        drawnMarriages.add(pairKey);
+
+        const posA = state.nodePositions.get(char.id);
+        const posB = state.nodePositions.get(char.spouseId);
+        if (!posA || !posB) return;
+
+        const leftPos = posA.x <= posB.x ? posA : posB;
+        const rightPos = posA.x <= posB.x ? posB : posA;
+
+        const x1 = leftPos.x + leftPos.width;
+        const y1 = leftPos.y + leftPos.height / 2;
+        const x2 = rightPos.x;
+        const y2 = rightPos.y + rightPos.height / 2;
+        const midX = (x1 + x2) / 2;
+        const midY = (y1 + y2) / 2;
+
+        const isHighlighted =
+          state.selectedId &&
+          (char.id === state.selectedId || char.spouseId === state.selectedId);
+
+        const strokeColor = isHighlighted ? '#f59e0b' : '#b45309';
+        const strokeOpacity = state.selectedId && !isHighlighted ? '0.35' : '0.9';
+
+        // Double-line marriage bond
+        const line1 = createSvgEl('line', {
+          x1, y1: y1 - 3, x2, y2: y2 - 3,
+          stroke: strokeColor,
+          'stroke-width': isHighlighted ? '2.5' : '1.75',
+          'stroke-opacity': strokeOpacity,
+        });
+        const line2 = createSvgEl('line', {
+          x1, y1: y1 + 3, x2, y2: y2 + 3,
+          stroke: strokeColor,
+          'stroke-width': isHighlighted ? '2.5' : '1.75',
+          'stroke-opacity': strokeOpacity,
+        });
+
+        // Marriage ring emblem at midpoint
+        const ringBg = createSvgEl('circle', {
+          cx: midX, cy: midY, r: 9,
+          fill: '#161c26',
+          stroke: strokeColor,
+          'stroke-width': '1.75',
+          'stroke-opacity': strokeOpacity,
+        });
+        const ringText = createSvgEl('text', {
+          x: midX, y: midY + 3.5,
+          'text-anchor': 'middle',
+          fill: '#fbbf24',
+          'font-size': '10',
+          'font-weight': 'bold',
+        });
+        ringText.textContent = '⚭';
+
+        edgesSvg.appendChild(line1);
+        edgesSvg.appendChild(line2);
+        edgesSvg.appendChild(ringBg);
+        edgesSvg.appendChild(ringText);
+      });
+
+      // 3B. Parent-to-Child Descent Connectors (Grouped by parent pair or single parent)
+      const familyBranches = new Map(); // key: "fatherId:motherId" -> childIds[]
+      visibleChars.forEach((child) => {
+        const hasFather = child.fatherId !== -1 && state.nodePositions.has(child.fatherId);
+        const hasMother = child.motherId !== -1 && state.nodePositions.has(child.motherId);
+        if (!hasFather && !hasMother) return;
+
+        const key = `${hasFather ? child.fatherId : -1}:${hasMother ? child.motherId : -1}`;
+        if (!familyBranches.has(key)) familyBranches.set(key, []);
+        familyBranches.get(key).push(child.id);
+      });
+
+      familyBranches.forEach((childIds, key) => {
+        const [fIdStr, mIdStr] = key.split(':');
+        const fId = Number(fIdStr);
+        const mId = Number(mIdStr);
+
+        let originX, originY;
+        if (fId !== -1 && mId !== -1) {
+          const fPos = state.nodePositions.get(fId);
+          const mPos = state.nodePositions.get(mId);
+          // Originates directly from the marriage midpoint between father & mother
+          originX = (fPos.x + fPos.width / 2 + mPos.x + mPos.width / 2) / 2;
+          originY = Math.max(fPos.y, mPos.y) + NODE_H / 2;
+        } else {
+          const pPos = state.nodePositions.get(fId !== -1 ? fId : mId);
+          originX = pPos.x + pPos.width / 2;
+          originY = pPos.y + NODE_H;
+        }
+
+        const isBranchHighlighted =
+          state.selectedId &&
+          (fId === state.selectedId ||
+            mId === state.selectedId ||
+            childIds.includes(state.selectedId));
+
+        const strokeColor = isBranchHighlighted ? '#f59e0b' : '#64748b';
+        const strokeWidth = isBranchHighlighted ? '2.4' : '1.6';
+        const strokeOpacity = state.selectedId && !isBranchHighlighted ? '0.28' : '0.75';
+
+        // Bus bar Y sits midway between parent bottom and child top
+        const firstChildPos = state.nodePositions.get(childIds[0]);
+        const busY = firstChildPos.y - 34;
+
+        // Vertical trunk down from parent/marriage origin to horizontal bus bar
+        edgesSvg.appendChild(
+          createSvgEl('path', {
+            d: `M ${originX} ${originY} L ${originX} ${busY}`,
+            fill: 'none',
+            stroke: strokeColor,
+            'stroke-width': strokeWidth,
+            'stroke-opacity': strokeOpacity,
+          })
+        );
+
+        // Compute horizontal span across all children + originX
+        const childCenters = childIds.map((cid) => {
+          const cPos = state.nodePositions.get(cid);
+          return cPos.x + cPos.width / 2;
+        });
+        const minBusX = Math.min(originX, ...childCenters);
+        const maxBusX = Math.max(originX, ...childCenters);
+
+        // Horizontal sibling bar
+        if (maxBusX > minBusX) {
+          edgesSvg.appendChild(
+            createSvgEl('path', {
+              d: `M ${minBusX} ${busY} L ${maxBusX} ${busY}`,
+              fill: 'none',
+              stroke: strokeColor,
+              'stroke-width': strokeWidth,
+              'stroke-opacity': strokeOpacity,
+            })
+          );
+        }
+
+        // Vertical drops down into each child card
+        childIds.forEach((cid) => {
+          const cPos = state.nodePositions.get(cid);
+          const cx = cPos.x + cPos.width / 2;
+          const cy = cPos.y;
+          const isChildFocus =
+            state.selectedId &&
+            (cid === state.selectedId || fId === state.selectedId || mId === state.selectedId);
+
+          edgesSvg.appendChild(
+            createSvgEl('path', {
+              d: `M ${cx} ${busY} L ${cx} ${cy}`,
+              fill: 'none',
+              stroke: isChildFocus ? '#f59e0b' : strokeColor,
+              'stroke-width': isChildFocus ? '2.4' : strokeWidth,
+              'stroke-opacity': state.selectedId && !isChildFocus ? '0.28' : '0.85',
+            })
+          );
+        });
+      });
+
+      // 4. Render HTML Character Node Cards
+      visibleChars.forEach((char) => {
+        const pos = state.nodePositions.get(char.id);
+        if (!pos) return;
+
+        const isSelected = state.selectedId === char.id;
+        const isRelated = highlightedSet.has(char.id);
+        const passesFilter = matchesFilter(char);
+        const palette = state.houseColorMap.get(char.house) || HOUSE_PALETTES[0];
+        const ageInfo = getAgeInfo(char);
+        const hasTitles = char.titles && char.titles.length > 0;
+
+        const card = document.createElement('div');
+        card.style.left = `${pos.x}px`;
+        card.style.top = `${pos.y}px`;
+        card.style.width = `${NODE_W}px`;
+        card.style.height = `${NODE_H}px`;
+
+        let borderClasses = 'border-slate-300 dark:border-royal-border hover:border-amber-500/70';
+        let ringClasses = '';
+        if (isSelected) {
+          borderClasses = 'border-amber-500 dark:border-amber-400';
+          ringClasses = 'ring-2 ring-amber-500/50 shadow-xl shadow-amber-500/10';
+        } else if (isRelated) {
+          borderClasses = 'border-amber-500/60 dark:border-amber-500/50';
+        }
+
+        const dimClass = !passesFilter ? 'opacity-25 grayscale' : '';
+
+        card.className = `node-card absolute rounded-xl bg-white/95 dark:bg-royal-card/95 backdrop-blur-sm border ${borderClasses} ${ringClasses} ${dimClass} p-2.5 cursor-pointer shadow-md flex flex-col justify-between select-none`;
+
+        card.onclick = (e) => {
+          e.stopPropagation();
+          if (state.hasDragged) return;
+          selectCharacter(char.id);
+        };
+
+        // Gender badge icon
+        const genderIcon = char.female
+          ? `<span title="Female" class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-rose-500/15 text-rose-500 text-[10px] font-bold">♀</span>`
+          : `<span title="Male" class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-sky-500/15 text-sky-400 text-[10px] font-bold">♂</span>`;
+
+        // Deceased cross badge
+        const deadBadge = char.dead
+          ? `<span title="Deceased (${char.deathYear || '?'})" class="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded text-[10px] font-semibold bg-rose-950/60 text-rose-300 border border-rose-500/30">† ${char.deathYear || ''}</span>`
+          : `<span class="text-[10px] font-medium text-emerald-600 dark:text-emerald-400">${ageInfo.text}</span>`;
+
+        // Primary Title Ribbon
+        const titleHtml = hasTitles
+          ? `<div class="mt-1 flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-[10px] font-semibold truncate" title="${escapeHtml(char.titles.join(', '))}">
+               <span>♛</span>
+               <span class="truncate">${escapeHtml(char.titles[0])}${char.titles.length > 1 ? ` +${char.titles.length - 1}` : ''}</span>
+             </div>`
+          : `<div class="mt-1 text-[10px] text-slate-400 dark:text-slate-500 italic truncate">Unlanded Noble</div>`;
+
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between gap-1.5">
+              <div class="flex items-center gap-1.5 min-w-0">
+                ${genderIcon}
+                <span class="font-serif font-bold text-xs sm:text-sm text-slate-900 dark:text-parchment-100 truncate ${char.dead ? 'opacity-80' : ''}">
+                  ${escapeHtml(char.name)}
+                </span>
+              </div>
+              <span class="text-[10px] font-mono text-slate-400 shrink-0">#${char.id}</span>
+            </div>
+            <div class="mt-0.5 flex items-center gap-1">
+              <span class="inline-block w-1.5 h-1.5 rounded-full shrink-0" style="background-color: ${palette.hex}"></span>
+              <span class="text-[10px] font-medium ${palette.text} truncate">${escapeHtml(formatHouseLabel(char.house))}</span>
+            </div>
+          </div>
+
+          <div>
+            ${titleHtml}
+            <div class="mt-1 pt-1 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
+              <span>b. ${char.birthYear ?? '?'}</span>
+              ${deadBadge}
+            </div>
+          </div>
+        `;
+
+        nodesLayer.appendChild(card);
+      });
+    }
+
+    /**
+     * Render View 2: Houses & Roster Directory Grid
+     */
+    function renderRoster() {
+      const grid = document.getElementById('rosterGrid');
+      grid.innerHTML = '';
+
+      const houseFilter = state.filters.house;
+      const housesToShow =
+        houseFilter === 'ALL'
+          ? state.houses
+          : state.houses.filter((h) => h.name === houseFilter);
+
+      housesToShow.forEach((house) => {
+        const palette = state.houseColorMap.get(house.name) || HOUSE_PALETTES[0];
+        const members = (house.characters || [])
+          .map((c) => state.charactersById.get(c.id))
+          .filter(Boolean);
+
+        const filteredMembers = members.filter(matchesFilter);
+        if (filteredMembers.length === 0 && (state.filters.search || state.filters.status !== 'all')) {
+          return;
+        }
+
+        const livingCount = members.filter((m) => !m.dead).length;
+        const titlesHeld = members.flatMap((m) => m.titles);
+
+        const card = document.createElement('div');
+        card.className = `rounded-2xl bg-white dark:bg-royal-card border border-slate-300 dark:border-royal-border shadow-md overflow-hidden flex flex-col`;
+
+        const titlesBanner =
+          titlesHeld.length > 0
+            ? `<div class="px-4 py-2 bg-amber-500/10 border-b border-amber-500/20 flex flex-wrap gap-1.5 items-center">
+                 <span class="text-[10px] uppercase tracking-wider font-bold text-amber-700 dark:text-amber-400">Realm Titles:</span>
+                 ${titlesHeld
+                   .map(
+                     (t) =>
+                       `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/20 text-amber-800 dark:text-amber-200 border border-amber-500/30">♛ ${escapeHtml(t)}</span>`
+                   )
+                   .join('')}
+               </div>`
+            : '';
+
+        const membersHtml = (filteredMembers.length > 0 ? filteredMembers : members)
+          .map((m) => {
+            const ageInfo = getAgeInfo(m);
+            const isSelected = state.selectedId === m.id;
+            const spouse = m.spouseId !== -1 ? state.charactersById.get(m.spouseId) : null;
+
+            return `
+              <button onclick="selectCharacter(${m.id})" class="w-full text-left p-2.5 rounded-xl border transition flex items-center justify-between gap-2 ${
+                isSelected
+                  ? 'bg-amber-500/15 border-amber-500/60'
+                  : 'bg-slate-50/80 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 hover:border-amber-500/40'
+              }">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-xs font-bold ${m.female ? 'text-rose-400' : 'text-sky-400'}">${m.female ? '♀' : '♂'}</span>
+                    <span class="font-serif font-bold text-sm text-slate-900 dark:text-parchment-100 truncate">${escapeHtml(m.name)}</span>
+                    ${m.dead ? '<span class="text-xs text-rose-400 font-bold" title="Deceased">†</span>' : ''}
+                  </div>
+                  <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-x-2">
+                    <span>b. ${m.birthYear ?? '?'} (${ageInfo.text})</span>
+                    ${
+                      spouse
+                        ? `<span class="text-amber-600 dark:text-amber-400">⚭ ${escapeHtml(spouse.name)} (${escapeHtml(spouse.house)})</span>`
+                        : ''
+                    }
+                  </div>
+                  ${
+                    m.titles.length > 0
+                      ? `<div class="mt-1 flex flex-wrap gap-1">
+                          ${m.titles
+                            .map(
+                              (t) =>
+                                `<span class="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300">♛ ${escapeHtml(t)}</span>`
+                            )
+                            .join('')}
+                        </div>`
+                      : ''
+                  }
+                </div>
+                <span class="text-xs text-slate-400 shrink-0">→</span>
+              </button>
+            `;
+          })
+          .join('');
+
+        card.innerHTML = `
+          <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-9 h-9 rounded-xl ${palette.bg} border ${palette.border} flex items-center justify-center ${palette.text} font-serif font-bold text-base shrink-0">
+                ${escapeHtml(house.name.replace(/^from\s+/i, '').charAt(0).toUpperCase())}
+              </div>
+              <div class="min-w-0">
+                <h3 class="font-serif font-bold text-base text-slate-900 dark:text-parchment-100 truncate">
+                  ${escapeHtml(formatHouseLabel(house.name))}
+                </h3>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                  ${members.length} member${members.length === 1 ? '' : 's'} · ${livingCount} living
+                </p>
+              </div>
+            </div>
+            <button onclick="focusHouseInTree('${escapeAttr(house.name)}')" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-200/70 dark:bg-slate-800 hover:bg-amber-500/20 text-slate-700 dark:text-slate-300 hover:text-amber-300 transition shrink-0">
+              View Tree
+            </button>
+          </div>
+          ${titlesBanner}
+          <div class="p-3 space-y-2 flex-1">
+            ${membersHtml}
+          </div>
+        `;
+
+        grid.appendChild(card);
+      });
+    }
+
+    /**
+     * Render Right Sidebar: Character Dossier & Clickable Family Links
+     */
+    function renderDossier() {
+      const panel = document.getElementById('dossierPanel');
+      const container = document.getElementById('dossierContent');
+      const char = state.selectedId ? state.charactersById.get(state.selectedId) : null;
+
+      if (!char) {
+        container.innerHTML = `
+          <div class="text-center py-12 text-slate-400 text-xs">
+            Select any noble in the tree or roster to inspect their lineage, titles, and cross-house alliances.
+          </div>
+        `;
+        return;
+      }
+
+      // Ensure mobile users can see dossier when they tap a character
+      panel.classList.remove('hidden');
+
+      const palette = state.houseColorMap.get(char.house) || HOUSE_PALETTES[0];
+      const ageInfo = getAgeInfo(char);
+      const father = char.fatherId !== -1 ? state.charactersById.get(char.fatherId) : null;
+      const mother = char.motherId !== -1 ? state.charactersById.get(char.motherId) : null;
+      const spouse = char.spouseId !== -1 ? state.charactersById.get(char.spouseId) : null;
+      const children = char.childrenIds.map((id) => state.charactersById.get(id)).filter(Boolean);
+      const siblings = char.siblingIds.map((id) => state.charactersById.get(id)).filter(Boolean);
+
+      const renderRelationRow = (relChar, roleLabel, badgeExtra = '') => {
+        if (!relChar) {
+          return `
+            <div class="p-2.5 rounded-xl bg-slate-100/70 dark:bg-slate-900/40 border border-slate-200/70 dark:border-slate-800/70 flex items-center justify-between text-xs text-slate-400">
+              <span>${roleLabel}</span>
+              <span class="italic">Unknown / None</span>
+            </div>
+          `;
+        }
+        const relPalette = state.houseColorMap.get(relChar.house) || HOUSE_PALETTES[0];
+        const crossHouse = relChar.house !== char.house;
+        return `
+          <button onclick="selectCharacter(${relChar.id}, true)" class="w-full text-left p-2.5 rounded-xl bg-white dark:bg-slate-900/80 hover:bg-amber-500/10 border border-slate-200 dark:border-slate-800 hover:border-amber-500/50 transition flex items-center justify-between gap-2 group">
+            <div class="min-w-0">
+              <div class="text-[10px] uppercase tracking-wider font-semibold text-slate-400 flex items-center gap-1.5">
+                <span>${roleLabel}</span>
+                ${
+                  crossHouse
+                    ? `<span class="px-1.5 py-0.2 rounded bg-purple-500/15 text-purple-400 border border-purple-500/30 text-[9px]">Cross-House</span>`
+                    : ''
+                }
+                ${badgeExtra}
+              </div>
+              <div class="mt-0.5 flex items-center gap-1.5">
+                <span class="text-xs font-bold ${relChar.female ? 'text-rose-400' : 'text-sky-400'}">${relChar.female ? '♀' : '♂'}</span>
+                <span class="font-serif font-bold text-sm text-slate-900 dark:text-parchment-100 group-hover:text-amber-400 truncate">
+                  ${escapeHtml(relChar.name)}
+                </span>
+                ${relChar.dead ? '<span class="text-xs text-rose-400 font-bold">†</span>' : ''}
+              </div>
+              <div class="text-[11px] ${relPalette.text} truncate">
+                ${escapeHtml(formatHouseLabel(relChar.house))} · b. ${relChar.birthYear ?? '?'}
+              </div>
+            </div>
+            <span class="text-slate-400 group-hover:text-amber-400 text-xs shrink-0">Inspect →</span>
+          </button>
+        `;
+      };
+
+      container.innerHTML = `
+        <!-- Mobile Close Dossier Button -->
+        <div class="flex lg:hidden justify-end mb-2">
+          <button onclick="document.getElementById('dossierPanel').classList.add('hidden')" class="px-2.5 py-1 rounded-lg text-xs bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+            ✕ Close Dossier
+          </button>
+        </div>
+
+        <!-- Character Header Banner -->
+        <div class="rounded-2xl p-4 bg-gradient-to-br from-slate-200/70 to-parchment-100 dark:from-slate-900 dark:to-slate-900/60 border border-slate-300 dark:border-royal-border shadow-inner">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${palette.bg} ${palette.text} border ${palette.border}">
+                <span class="w-1.5 h-1.5 rounded-full" style="background-color: ${palette.hex}"></span>
+                ${escapeHtml(formatHouseLabel(char.house))}
+              </span>
+              <h2 class="mt-2 font-serif text-xl font-extrabold text-slate-900 dark:text-parchment-100 flex items-center gap-2">
+                <span>${escapeHtml(char.name)}</span>
+                ${char.dead ? '<span class="text-rose-400 text-base" title="Deceased">†</span>' : ''}
+              </h2>
+            </div>
+            <span class="px-2 py-1 rounded-lg bg-slate-200/80 dark:bg-slate-800 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+              ID #${char.id}
+            </span>
+          </div>
+
+          <!-- Vital Statistics Grid -->
+          <div class="mt-3 pt-3 border-t border-slate-300/70 dark:border-slate-800 grid grid-cols-2 gap-2 text-xs">
+            <div class="p-2 rounded-xl bg-white/70 dark:bg-royal-card/80 border border-slate-200/80 dark:border-slate-800">
+              <div class="text-[10px] uppercase tracking-wider text-slate-400">Born</div>
+              <div class="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">${char.birthYear ?? 'Unknown'} AD</div>
+            </div>
+            <div class="p-2 rounded-xl bg-white/70 dark:bg-royal-card/80 border border-slate-200/80 dark:border-slate-800">
+              <div class="text-[10px] uppercase tracking-wider text-slate-400">${char.dead ? 'Died' : 'Status (' + state.year + ')'}</div>
+              <div class="font-semibold ${char.dead ? 'text-rose-400' : 'text-emerald-500'} mt-0.5">
+                ${char.dead ? `${char.deathYear ?? '?'} AD (${ageInfo.text})` : `Living · ${ageInfo.text}`}
+              </div>
+            </div>
+          </div>
+
+          <!-- Center in Tree Quick Action -->
+          <button onclick="centerOnSelected()" class="mt-3 w-full py-2 px-3 rounded-xl text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-800 dark:text-amber-300 border border-amber-500/40 transition flex items-center justify-center gap-1.5">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg>
+            Focus Character in Dynastic Tree
+          </button>
+        </div>
+
+        <!-- Held Titles Section -->
+        <div class="mt-4">
+          <h3 class="text-[11px] uppercase tracking-wider font-bold text-slate-500 dark:text-slate-400 mb-2 flex items-center gap-1.5">
+            <span>♛</span> Held Titles & Domains (${char.titles.length})
+          </h3>
+          ${
+            char.titles.length > 0
+              ? `<div class="space-y-1.5">
+                  ${char.titles
+                    .map(
+                      (t) => `
+                    <div class="px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-800 dark:text-amber-200 text-xs font-semibold flex items-center gap-2">
+                      <span class="text-amber-500">♛</span>
+                      <span>${escapeHtml(t)}</span>
+                    </div>
+                  `
+                    )
+                    .join('')}
+                </div>`
+              : `<div class="p-2.5 rounded-xl bg-slate-100/70 dark:bg-slate-900/40 border border-slate-200/70 dark:border-slate-800/70 text-xs text-slate-400 italic">
+                  Holds no landed titles in ${state.year} AD
+                </div>`
+          }
+        </div>
+
+        <!-- Marriage / Consort -->
+        <div class="mt-4">
+          <h3 class="text-[11px] uppercase tracking-wider font-bold text-slate-500 dark:text-slate-400 mb-2">
+            ⚭ Marriage & Alliance
+          </h3>
+          ${renderRelationRow(spouse, char.female ? 'Husband' : 'Wife')}
+        </div>
+
+        <!-- Parents -->
+        <div class="mt-4">
+          <h3 class="text-[11px] uppercase tracking-wider font-bold text-slate-500 dark:text-slate-400 mb-2">
+            Lineage & Parents
+          </h3>
+          <div class="space-y-2">
+            ${renderRelationRow(father, 'Father')}
+            ${renderRelationRow(mother, 'Mother')}
+          </div>
+        </div>
+
+        <!-- Children -->
+        <div class="mt-4">
+          <h3 class="text-[11px] uppercase tracking-wider font-bold text-slate-500 dark:text-slate-400 mb-2">
+            Issue / Children (${children.length})
+          </h3>
+          ${
+            children.length > 0
+              ? `<div class="space-y-2">
+                  ${children.map((child) => renderRelationRow(child, child.female ? 'Daughter' : 'Son')).join('')}
+                </div>`
+              : `<div class="p-2.5 rounded-xl bg-slate-100/70 dark:bg-slate-900/40 border border-slate-200/70 dark:border-slate-800/70 text-xs text-slate-400 italic">
+                  No recorded children
+                </div>`
+          }
+        </div>
+
+        <!-- Siblings -->
+        ${
+          siblings.length > 0
+            ? `<div class="mt-4">
+                <h3 class="text-[11px] uppercase tracking-wider font-bold text-slate-500 dark:text-slate-400 mb-2">
+                  Siblings (${siblings.length})
+                </h3>
+                <div class="space-y-2">
+                  ${siblings.map((sib) => renderRelationRow(sib, sib.female ? 'Sister' : 'Brother')).join('')}
+                </div>
+              </div>`
+            : ''
+        }
+      `;
+    }
+
+    /**
+     * Select a character, highlight their bloodline, and optionally pan tree to center them
+     */
+    function selectCharacter(id, shouldCenter = false) {
+      state.selectedId = id;
+      renderAll();
+      if (shouldCenter) {
+        if (state.viewMode !== 'tree') setViewMode('tree');
+        centerOnSelected();
+      }
+    }
+
+    /**
+     * Switch between Tree View and Houses Roster View
+     */
+    function setViewMode(mode) {
+      state.viewMode = mode;
+      const treeEl = document.getElementById('treeViewContainer');
+      const rosterEl = document.getElementById('rosterViewContainer');
+      const btnTree = document.getElementById('btnViewTree');
+      const btnRoster = document.getElementById('btnViewRoster');
+
+      const activeClasses = ['bg-white', 'dark:bg-royal-card', 'text-amber-700', 'dark:text-amber-300', 'shadow-sm'];
+      const inactiveClasses = ['text-slate-600', 'dark:text-slate-400'];
+
+      if (mode === 'tree') {
+        treeEl.classList.remove('hidden');
+        rosterEl.classList.add('hidden');
+        btnTree.classList.add(...activeClasses);
+        btnTree.classList.remove(...inactiveClasses);
+        btnRoster.classList.remove(...activeClasses);
+        btnRoster.classList.add(...inactiveClasses);
+      } else {
+        treeEl.classList.add('hidden');
+        rosterEl.classList.remove('hidden');
+        btnRoster.classList.add(...activeClasses);
+        btnRoster.classList.remove(...inactiveClasses);
+        btnTree.classList.remove(...activeClasses);
+        btnTree.classList.add(...inactiveClasses);
+      }
+    }
+
+    /**
+     * Focus a specific house in the Dynastic Tree view
+     */
+    function focusHouseInTree(houseName) {
+      document.getElementById('houseSelect').value = houseName;
+      state.filters.house = houseName;
+      setViewMode('tree');
+      renderAll();
+      setTimeout(() => fitTreeToScreen(), 30);
+    }
+
+    /**
+     * Populate House Filter dropdown
+     */
+    function populateHouseDropdown() {
+      const select = document.getElementById('houseSelect');
+      const prev = select.value;
+      select.innerHTML = `<option value="ALL">All Houses (${state.houses.length} Dynasties)</option>`;
+      state.houses.forEach((h) => {
+        const count = (h.characters || []).length;
+        const opt = document.createElement('option');
+        opt.value = h.name;
+        opt.textContent = `${formatHouseLabel(h.name)} (${count})`;
+        select.appendChild(opt);
+      });
+      if (Array.from(select.options).some((o) => o.value === prev)) {
+        select.value = prev;
+      } else {
+        state.filters.house = 'ALL';
+      }
+    }
+
+    /**
+     * Handle Search & House dropdown changes
+     */
+    function onFilterChange() {
+      const searchVal = document.getElementById('searchInput').value;
+      state.filters.search = searchVal;
+      state.filters.house = document.getElementById('houseSelect').value;
+
+      const clearBtn = document.getElementById('clearSearchBtn');
+      if (searchVal.length > 0) clearBtn.classList.remove('hidden');
+      else clearBtn.classList.add('hidden');
+
+      renderAll();
+    }
+
+    function clearSearch() {
+      document.getElementById('searchInput').value = '';
+      onFilterChange();
+    }
+
+    /**
+     * Handle Living / Deceased / Rulers pill filter
+     */
+    function setStatusFilter(status) {
+      state.filters.status = status;
+      document.querySelectorAll('.status-pill').forEach((btn) => {
+        if (btn.dataset.status === status) {
+          btn.classList.add('bg-white', 'dark:bg-slate-800', 'text-slate-900', 'dark:text-amber-300', 'shadow-sm');
+          btn.classList.remove('text-slate-600', 'dark:text-slate-400');
+        } else {
+          btn.classList.remove('bg-white', 'dark:bg-slate-800', 'text-slate-900', 'dark:text-amber-300', 'shadow-sm');
+          btn.classList.add('text-slate-600', 'dark:text-slate-400');
+        }
+      });
+      renderAll();
+    }
+
+    /**
+     * Update Realm Summary Counts in Header
+     */
+    function updateRealmStats() {
+      const living = state.allCharacters.filter((c) => !c.dead).length;
+      const titled = state.allCharacters.filter((c) => c.titles.length > 0).length;
+      document.getElementById('realmStats').innerHTML = `
+        <span><strong class="text-slate-800 dark:text-slate-200">${state.houses.length}</strong> Houses</span>
+        <span>•</span>
+        <span><strong class="text-slate-800 dark:text-slate-200">${living}</strong>/${state.allCharacters.length} Living</span>
+        <span>•</span>
+        <span><strong class="text-amber-600 dark:text-amber-400">${titled}</strong> Titleholders</span>
+      `;
+    }
+
+    /**
+     * Pan & Zoom Canvas Interactions (Mouse + Touch)
+     */
+    function initPanZoomListeners() {
+      const container = document.getElementById('treeViewContainer');
+
+      // Mouse drag to pan
+      container.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        state.isDragging = true;
+        state.hasDragged = false;
+        state.dragStart = {
+          x: e.clientX - state.transform.x,
+          y: e.clientY - state.transform.y,
+        };
+        container.classList.add('grabbing');
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!state.isDragging) return;
+        const dx = e.clientX - state.dragStart.x;
+        const dy = e.clientY - state.dragStart.y;
+        if (Math.abs(dx - state.transform.x) > 3 || Math.abs(dy - state.transform.y) > 3) {
+          state.hasDragged = true;
+        }
+        state.transform.x = dx;
+        state.transform.y = dy;
+        applyTransform();
+      });
+
+      window.addEventListener('mouseup', () => {
+        if (!state.isDragging) return;
+        state.isDragging = false;
+        container.classList.remove('grabbing');
+        setTimeout(() => {
+          state.hasDragged = false;
+        }, 40);
+      });
+
+      // Mouse wheel to zoom centered on cursor
+      container.addEventListener(
+        'wheel',
+        (e) => {
+          e.preventDefault();
+          const rect = container.getBoundingClientRect();
+          const pointerX = e.clientX - rect.left;
+          const pointerY = e.clientY - rect.top;
+
+          const zoomFactor = e.deltaY < 0 ? 1.1 : 0.9;
+          const newScale = clamp(state.transform.scale * zoomFactor, 0.3, 2.2);
+          const ratio = newScale / state.transform.scale;
+
+          state.transform.x = pointerX - (pointerX - state.transform.x) * ratio;
+          state.transform.y = pointerY - (pointerY - state.transform.y) * ratio;
+          state.transform.scale = newScale;
+          applyTransform();
+        },
+        { passive: false }
+      );
+
+      // Touch drag to pan on mobile/tablet
+      let lastTouchDist = null;
+      container.addEventListener(
+        'touchstart',
+        (e) => {
+          if (e.touches.length === 1) {
+            state.isDragging = true;
+            state.hasDragged = false;
+            state.dragStart = {
+              x: e.touches[0].clientX - state.transform.x,
+              y: e.touches[0].clientY - state.transform.y,
+            };
+          } else if (e.touches.length === 2) {
+            lastTouchDist = Math.hypot(
+              e.touches[0].clientX - e.touches[1].clientX,
+              e.touches[0].clientY - e.touches[1].clientY
+            );
+          }
+        },
+        { passive: true }
+      );
+
+      container.addEventListener(
+        'touchmove',
+        (e) => {
+          if (e.touches.length === 1 && state.isDragging) {
+            state.hasDragged = true;
+            state.transform.x = e.touches[0].clientX - state.dragStart.x;
+            state.transform.y = e.touches[0].clientY - state.dragStart.y;
+            applyTransform();
+          } else if (e.touches.length === 2 && lastTouchDist) {
+            const dist = Math.hypot(
+              e.touches[0].clientX - e.touches[1].clientX,
+              e.touches[0].clientY - e.touches[1].clientY
+            );
+            const factor = dist / lastTouchDist;
+            state.transform.scale = clamp(state.transform.scale * factor, 0.3, 2.2);
+            lastTouchDist = dist;
+            applyTransform();
+          }
+        },
+        { passive: true }
+      );
+
+      container.addEventListener('touchend', () => {
+        state.isDragging = false;
+        lastTouchDist = null;
+      });
+    }
+
+    function applyTransform() {
+      const vp = document.getElementById('treeViewport');
+      vp.style.transform = `translate(${state.transform.x}px, ${state.transform.y}px) scale(${state.transform.scale})`;
+    }
+
+    function zoomBy(delta) {
+      const container = document.getElementById('treeViewContainer');
+      const rect = container.getBoundingClientRect();
+      const cx = rect.width / 2;
+      const cy = rect.height / 2;
+
+      const newScale = clamp(state.transform.scale + delta, 0.3, 2.2);
+      const ratio = newScale / state.transform.scale;
+      state.transform.x = cx - (cx - state.transform.x) * ratio;
+      state.transform.y = cy - (cy - state.transform.y) * ratio;
+      state.transform.scale = newScale;
+      applyTransform();
+    }
+
+    /**
+     * Fit all currently rendered tree nodes comfortably inside the viewport
+     */
+    function fitTreeToScreen() {
+      if (state.nodePositions.size === 0) return;
+      const container = document.getElementById('treeViewContainer');
+      const rect = container.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      state.nodePositions.forEach((pos) => {
+        minX = Math.min(minX, pos.x);
+        minY = Math.min(minY, pos.y);
+        maxX = Math.max(maxX, pos.x + pos.width);
+        maxY = Math.max(maxY, pos.y + pos.height);
+      });
+
+      const contentW = maxX - minX + 120;
+      const contentH = maxY - minY + 140;
+      const scaleX = rect.width / contentW;
+      const scaleY = rect.height / contentH;
+      const scale = clamp(Math.min(scaleX, scaleY), 0.35, 1.15);
+
+      state.transform.scale = scale;
+      state.transform.x = (rect.width - (maxX - minX) * scale) / 2 - minX * scale;
+      state.transform.y = Math.max(35, (rect.height - (maxY - minY) * scale) / 2 - minY * scale);
+      applyTransform();
+    }
+
+    /**
+     * Smoothly center the viewport on the currently selected character
+     */
+    function centerOnSelected() {
+      if (!state.selectedId || !state.nodePositions.has(state.selectedId)) return;
+      if (state.viewMode !== 'tree') setViewMode('tree');
+
+      const container = document.getElementById('treeViewContainer');
+      const rect = container.getBoundingClientRect();
+      const pos = state.nodePositions.get(state.selectedId);
+
+      const targetScale = Math.max(state.transform.scale, 0.95);
+      state.transform.scale = targetScale;
+      state.transform.x = rect.width / 2 - (pos.x + pos.width / 2) * targetScale;
+      state.transform.y = rect.height / 2 - (pos.y + pos.height / 2) * targetScale;
+      applyTransform();
+    }
+
+    function updateCenterButtonState() {
+      const btn = document.getElementById('btnCenterSelected');
+      btn.disabled = !state.selectedId || !state.nodePositions.has(state.selectedId);
+    }
+
+    /**
+     * UI Utility Helpers
+     */
+    function updateSourceBadge(type, text) {
+      const dot = document.getElementById('dataSourceDot');
+      const label = document.getElementById('dataSourceText');
+      label.textContent = text;
+      if (type === 'file') {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 inline-block shrink-0';
+      } else if (type === 'fallback') {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400 inline-block shrink-0';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-sky-400 animate-pulse inline-block shrink-0';
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(msg, isError = false) {
+      const toast = document.getElementById('statusToast');
+      const icon = document.getElementById('statusToastIcon');
+      const text = document.getElementById('statusToastMsg');
+      text.textContent = msg;
+      icon.textContent = isError ? '⚠' : '✦';
+      icon.className = isError ? 'text-rose-400' : 'text-amber-400';
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.add('hidden'), 4000);
+    }
+
+    function toggleTheme() {
+      document.documentElement.classList.toggle('dark');
+      document.documentElement.classList.toggle('light');
+    }
+
+    function createSvgEl(tag, attrs) {
+      const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        el.setAttribute(k, v);
+      }
+      return el;
+    }
+
+    function clamp(val, min, max) {
+      return Math.max(min, Math.min(max, val));
+    }
+
+    function escapeHtml(str) {
+      if (str == null) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function escapeAttr(str) {
+      return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+  </script>
+</body>
+</html>
